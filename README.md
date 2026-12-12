@@ -9,10 +9,9 @@
   <a href="https://github.com/mihailkotovski/DynamicIsland/releases"><img alt="Загрузки" src="https://img.shields.io/github/downloads/mihailkotovski/DynamicIsland/total?style=flat-square&label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8&color=111111"></a>
   <img alt="Windows 10 | 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white">
   <img alt=".NET 8" src="https://img.shields.io/badge/.NET%208-WPF-512BD4?style=flat-square&logo=dotnet&logoColor=white">
-  <img alt="Без сторонних пакетов" src="https://img.shields.io/badge/%D1%81%D1%82%D0%BE%D1%80%D0%BE%D0%BD%D0%BD%D0%B8%D1%85%20%D0%BF%D0%B0%D0%BA%D0%B5%D1%82%D0%BE%D0%B2-0-2ea043?style=flat-square">
 </p>
 
-<img src="docs/player-demo.gif" width="520" alt="Остров раскрывается в плеер с текстом песни">
+<img src="docs/v1.29.0.gif" width="800" alt="Новое в версии 1.29.0 — караоке, микшер звука, загрузки, режимы работы и таймер">
 
 <p>
   <a href="https://github.com/mihailkotovski/DynamicIsland/releases/latest"><b>Скачать</b></a>
@@ -24,11 +23,13 @@
 
 </div>
 
-Написан на WPF (.NET 8) без сторонних пакетов — только Windows API. Один exe, установка не нужна, обновляется сам.
+Приложение на WPF (.NET 8) работает из одного EXE-файла, не требует установки и обновляется автоматически.
 
 ## Что умеет
 
 ### Музыка и текст песен
+
+<p align="center"><img src="docs/player-demo.gif" width="520" alt="Остров раскрывается в плеер с текстом песни"></p>
 
 <table>
   <tr>
