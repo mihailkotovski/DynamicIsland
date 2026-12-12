@@ -282,8 +282,7 @@
                                       HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
 
-                    <local:Puddle HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8">
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8">
                         <Button Style="{StaticResource IconButton}" Click="Prev_Click">
                             <local:Skip x:Name="PrevIcon" Back="True"/>
                         </Button>
@@ -299,7 +298,6 @@
                             <local:Skip x:Name="NextIcon"/>
                         </Button>
                     </StackPanel>
-                    </local:Puddle>
 
                     <StackPanel x:Name="PlayerHeadset" Orientation="Horizontal" Height="52" Margin="0,0,20,8"
                                 HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"
@@ -360,8 +358,7 @@
                 </Grid>
 
                 <Grid x:Name="TimerBigView" Width="330" Height="92" HorizontalAlignment="Center" VerticalAlignment="Top">
-                    <local:Puddle HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
                         <Button Style="{StaticResource IconButton}" Width="50" Height="50" Click="TimerToggle_Click">
                             <Grid Width="50" Height="50">
                                 <local:Ring x:Name="BigRing" Thickness="3" RenderTransformOrigin="0.5,0.5"/>
@@ -383,7 +380,6 @@
                             </Grid>
                         </Button>
                     </StackPanel>
-                    </local:Puddle>
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,26,2">
                         <TextBlock x:Name="BigTimerLabel" Text="Таймер" FontSize="12"
                                    Opacity="0.8" HorizontalAlignment="Right"/>
@@ -435,9 +431,8 @@
                 </Grid>
 
                 <Grid x:Name="RecordBigView" Width="340" Height="92" HorizontalAlignment="Center" VerticalAlignment="Top">
-                    <local:Puddle HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource IconButton}" Width="50" Height="50" local:Puddle.Tint="#FF453A" Click="RecordStop_Click">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
+                        <Button Style="{StaticResource IconButton}" Width="50" Height="50" Background="{StaticResource Red}" Click="RecordStop_Click">
                             <Grid Width="50" Height="50">
                                 <Ellipse Fill="{StaticResource Red}" Opacity="0.25"/>
                                 <Rectangle Width="16" Height="16" RadiusX="4" RadiusY="4" Fill="{StaticResource Red}"/>
@@ -456,7 +451,6 @@
                             </Grid>
                         </Button>
                     </StackPanel>
-                    </local:Puddle>
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,26,2">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Ellipse x:Name="RecordBigDot" Width="7" Height="7" Fill="{StaticResource Red}"
@@ -751,10 +745,10 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid x:Name="LookView" Width="352" Height="430" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="LookView" Width="352" Height="442" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <Border ClipToBounds="True">
                         <Border.OpacityMask>
-                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,430">
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop x:Name="LookEdgeTop" Color="Black" Offset="0"/>
                                 <GradientStop Color="Black" Offset="0.05"/>
                                 <GradientStop Color="Black" Offset="0.95"/>
@@ -871,34 +865,6 @@
                                         </RadioButton>
                                         <RadioButton Style="{StaticResource Tile}" Tag="Барабан" Click="LyricChangeTile_Click">
                                             <local:LyricPreview Change="Drum"/>
-                                        </RadioButton>
-                                    </UniformGrid>
-                                </Border>
-                                <Button Style="{StaticResource RowButton}" Click="HoverRow_Click">
-                                    <Grid>
-                                        <local:Icon Style="{StaticResource RowIcon}" Kind="Pointer"/>
-                                        <TextBlock Style="{StaticResource RowLabel}" Text="Наведение"/>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <TextBlock x:Name="HoverText" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
-                                            <local:Icon x:Name="HoverChevron" Style="{StaticResource RowChevron}" Margin="8,1,0,0"
-                                                        RenderTransformOrigin="0.5,0.5">
-                                                <local:Icon.RenderTransform>
-                                                    <RotateTransform/>
-                                                </local:Icon.RenderTransform>
-                                            </local:Icon>
-                                        </StackPanel>
-                                    </Grid>
-                                </Button>
-                                <Border x:Name="HoverTiles" Height="0" Visibility="Collapsed" ClipToBounds="True">
-                                    <UniformGrid x:Name="HoverStrip" Rows="1" Height="64" Margin="6,2,6,0" VerticalAlignment="Top" Opacity="0">
-                                        <RadioButton Style="{StaticResource Tile}" Tag="Диск" Click="HoverTile_Click">
-                                            <local:HoverPreview Kind="Disc"/>
-                                        </RadioButton>
-                                        <RadioButton Style="{StaticResource Tile}" Tag="Магнит" Click="HoverTile_Click">
-                                            <local:HoverPreview Kind="Magnet"/>
-                                        </RadioButton>
-                                        <RadioButton Style="{StaticResource Tile}" Tag="Перетекание" Click="HoverTile_Click">
-                                            <local:HoverPreview Kind="Flow"/>
                                         </RadioButton>
                                     </UniformGrid>
                                 </Border>

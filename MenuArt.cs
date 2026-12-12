@@ -301,7 +301,6 @@ internal readonly struct MenuArt(DrawingContext dc, Brush ink, double time)
                 }
                 Box(10.8, 4, 2.4, 16);
                 break;
-            case Glyph.Pointer:
             case Glyph.PointerText:
             case Glyph.Bulge:
                 double click = Pulse(.25, .48, .79);
@@ -312,7 +311,7 @@ internal readonly struct MenuArt(DrawingContext dc, Brush ink, double time)
                     Move(9 - click * 2, 5);
                     Scale(.74, .74, 0, 0);
                 }
-                if (kind == Glyph.Bulge)
+                else
                 {
                     for (int i = 0; i < 4; i++)
                     {
@@ -327,7 +326,8 @@ internal readonly struct MenuArt(DrawingContext dc, Brush ink, double time)
                 Path("M4 1 L22 12 14.5 13 19 20 15.4 22.5 11 15 6 21Z");
                 dc.Pop();
                 dc.Pop();
-                if (kind != Glyph.Pointer) { dc.Pop(); dc.Pop(); }
+                dc.Pop();
+                dc.Pop();
                 break;
             case Glyph.Segments:
                 double play = 8 + 7 * Pulse(0, .63, 1.29);

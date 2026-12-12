@@ -39,13 +39,6 @@ enum PointerLyricShape
     Line,
 }
 
-enum Hover
-{
-    Disc,
-    Magnet,
-    Flow,
-}
-
 enum SeekHover
 {
     Magnifier,
@@ -80,7 +73,6 @@ static class Settings
     static Backdrop _backdrop = (Backdrop)Math.Clamp(Read(nameof(Backdrop), 0), 0, (int)Backdrop.MatrixAndStars);
     static LyricChange _lyricChange = (LyricChange)Math.Clamp(Read(nameof(LyricChange), (int)LyricChange.Wave), 0, (int)LyricChange.Drum);
     static LyricSource _lyricSources = Known((LyricSource)Read(nameof(LyricSources), (int)LyricSource.Usual));
-    static Hover _hover = (Hover)Math.Clamp(Read(nameof(Hover), 0), 0, (int)Hover.Flow);
     static SeekHover _seekHover = (SeekHover)Math.Clamp(Read(nameof(SeekHover), 0), 0, (int)SeekHover.Wave);
     static int _scale = Math.Clamp(Read(nameof(Scale), DefaultScale), MinScale, MaxScale);
     static int _gap = Math.Clamp(Read(nameof(Gap), DefaultGap), 0, MaxGap);
@@ -151,12 +143,6 @@ static class Settings
     {
         get => _lyricSources;
         set => Write(nameof(LyricSources), (int)(_lyricSources = Known(value)));
-    }
-
-    public static Hover Hover
-    {
-        get => _hover;
-        set => Write(nameof(Hover), (int)(_hover = value));
     }
 
     public static SeekHover SeekHover

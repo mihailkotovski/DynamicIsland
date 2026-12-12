@@ -523,6 +523,12 @@ static class Program
             }
             if (view == window.KaraokePage) WrappedLyrics(window.KaraokePage);
             if (view == window.ModesPage) ModeAnimation(window.ModesPage);
+            if (view == window.LookView)
+            {
+                var rows = window.LookRows;
+                Check(rows.ActualHeight + rows.Margin.Top + rows.Margin.Bottom <= view.ActualHeight,
+                    "appearance settings fit without scrolling when previews are closed");
+            }
             if (view == window.TimerSetView) TimerSetup(window);
             if (view == window.MixerPage)
             {
