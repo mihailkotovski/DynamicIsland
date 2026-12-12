@@ -173,9 +173,12 @@ public partial class MainWindow
         UpdateTargets();
     }
 
-    void Root_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    void Root_MouseRightButtonUp(object sender, MouseButtonEventArgs e) => ToggleMenu();
+
+    void ToggleMenu()
     {
         CancelGrab();
+        if (_atEdge) _collapseTimeout.Start(LongCollapseDelay);
         SelectPanel(_panel == Panel.Menu ? Panel.None : Panel.Menu);
         UpdateSwitches(false);
         UpdateView();

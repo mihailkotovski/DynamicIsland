@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         [View.RecordSet] = new(320, 92, 40),
         [View.Menu] = new(300, 408, 34),
         [View.Mixer] = new(380, 140, 34),
-        [View.Modes] = new(352, 266, 34),
+        [View.Modes] = new(368, 320, 34),
         [View.Karaoke] = new(380, 400, 36),
         [View.Activities] = new(360, 164, 34),
         [View.Activity] = new(242, 34, 17),
@@ -156,7 +156,8 @@ public partial class MainWindow : Window
         _spotSprings = [_coverLeft, _coverTop, _coverSize, _barsRight, _barsCenterY, _barsWidth, _barsHeight, _barsOpen];
         _springs =
         [
-            _width, _height, _radius, _scale, _offsetY, _userScale, _topGap, _bubbleSplit, _bubbleScale, _bubbleRecord, _bubbleTimer, _bubbleShelf, _shelfBubbleWidth,
+            _width, _height, _radius, _scale, _offsetY, _userScale, _topGap, _edgeShown, _edgePull,
+            _bubbleSplit, _bubbleScale, _bubbleRecord, _bubbleTimer, _bubbleShelf, _shelfBubbleWidth,
             _shelfScroll, _lookScroll, _updateNotesScroll, _volumeOvershoot, _leanX, _coverScale, _coverSnapX, _coverSnapY, _lyricSnapX, _lyricSnapY, .. _spotSprings,
         ];
         _timerTint = new SolidColorBrush(_orange.Color);

@@ -53,6 +53,8 @@ enum SeekHover
     Wave,
 }
 
+enum IslandMode { Normal, Game, Economy }
+
 static class Settings
 {
     const string Key = @"Software\DynamicIsland";
@@ -63,8 +65,8 @@ static class Settings
     static bool _network = ReadSwitch(nameof(Network)), _hideFullscreen = ReadSwitch(nameof(HideFullscreen));
     static bool _rim = ReadSwitch(nameof(Rim)), _appVolume = ReadSwitch(nameof(AppVolume));
     static bool _autoHide = ReadSwitch(nameof(AutoHide), false);
-    static bool _gameMode = ReadSwitch(nameof(GameMode), false);
-    static bool _economy = ReadSwitch(nameof(Economy), false);
+    static IslandMode _mode = ResolveMode(Read(nameof(Mode), -1),
+        ReadSwitch(nameof(GameMode), false), ReadSwitch(nameof(Economy), false));
     static bool _activities = ReadSwitch(nameof(Activities), false);
     static string _monitor = Read(nameof(Monitor), "");
     static bool _weather = ReadSwitch(nameof(Weather));
@@ -90,17 +92,18 @@ static class Settings
         set => Write(nameof(AutoHide), _autoHide = value);
     }
 
-    public static bool GameMode
+    internal static IslandMode ResolveMode(int saved, bool game, bool economy) =>
+        Enum.IsDefined((IslandMode)saved) ? (IslandMode)saved :
+        game ? IslandMode.Game : economy ? IslandMode.Economy : IslandMode.Normal;
+
+    public static IslandMode Mode
     {
-        get => _gameMode;
-        set => Write(nameof(GameMode), _gameMode = value);
+        get => _mode;
+        set => Write(nameof(Mode), (int)(_mode = value));
     }
 
-    public static bool Economy
-    {
-        get => _economy;
-        set => Write(nameof(Economy), _economy = value);
-    }
+    public static bool GameMode => Mode == IslandMode.Game;
+    public static bool Economy => Mode == IslandMode.Economy;
 
     public static bool Activities
     {

@@ -106,7 +106,7 @@
     </Style>
 
     <Style x:Key="RowIcon" TargetType="local:Icon">
-        <Setter Property="MotionSource" Value="{Binding RelativeSource={RelativeSource AncestorType=Button}}"/>
+        <Setter Property="MotionSource" Value="{Binding RelativeSource={RelativeSource AncestorType=ButtonBase}}"/>
         <Setter Property="Width" Value="18"/>
         <Setter Property="Height" Value="18"/>
         <Setter Property="Fill" Value="{StaticResource MenuInk}"/>

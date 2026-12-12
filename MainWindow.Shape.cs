@@ -148,6 +148,7 @@ public partial class MainWindow
         RootSize.ScaleX = RootSize.ScaleY = size;
         RootMove.Y = _offsetY.Value + _topGap.Value / size;
         RootLean.X = Math.Round(_leanX.Value * size * dpi) / (size * dpi);
+        PlaceEdge();
         SharpenLyricCache(dpi);
 
         PlaceCoverAndBars(pill);

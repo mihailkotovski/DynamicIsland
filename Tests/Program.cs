@@ -88,6 +88,12 @@ static class Program
         Check(MainWindow.ChooseDisplay([primary], "left", 1, 2) == primary, "disconnected screen fallback");
         Check(MainWindow.ChooseDisplay(both, ModesView.Follow, 2, 1) == left, "follow active monitor");
         Check(MainWindow.ChooseDisplay(both, ModesView.Follow, 0, 2) == left, "keep monitor while interacting");
+        Check(Settings.ResolveMode(-1, false, false) == IslandMode.Normal &&
+            Settings.ResolveMode(-1, false, true) == IslandMode.Economy &&
+            Settings.ResolveMode(-1, true, false) == IslandMode.Game, "restore legacy modes");
+        Check(Settings.ResolveMode(-1, true, true) == IslandMode.Game, "preserve quiet mode for conflicting legacy switches");
+        Check(Enum.GetValues<IslandMode>().All(mode => Settings.ResolveMode((int)mode, true, true) == mode),
+            "saved mode overrides both legacy flags");
     }
 
     static async Task Files()
@@ -335,6 +341,39 @@ static class Program
         Check(before == toggle.ThumbPosition, "monitor refresh preserves toggle starting position");
         page.Refresh(false);
         Check(before != toggle.ThumbPosition, "toggle has distinct end position");
+
+        var choices = page.Rows.Children.OfType<RadioButton>().ToArray();
+        Check(choices.Length == 3 && (IslandMode)choices.Single(row => row.IsChecked == true).Tag == Settings.Mode,
+            "one active mode on open");
+        foreach (var choice in choices)
+        {
+            choice.IsChecked = true;
+            Check(choices.Single(row => row.IsChecked == true) == choice, $"exclusive selection of {choice.Tag}");
+        }
+
+        page.SetMonitorLabel("Основной", false);
+        page.SetMonitorLabel("Активное окно", true);
+        Check(page.PreviousDisplay.Text == "Основной" && page.DisplayName.Text == "Активное окно" &&
+            page.DisplayMove.HasAnimatedProperties && page.PreviousMove.HasAnimatedProperties,
+            "old and new monitor names slide together");
+        const string screen = "Экран 12 · 3840×2160";
+        page.SetMonitorLabel(screen, true);
+        page.SetMonitorLabel(screen, true);
+        Check(page.DisplayName.Text == screen && page.DisplayMove.HasAnimatedProperties,
+            "rapid monitor changes keep the latest selection");
+        page.SetMonitorLabel(screen, false);
+        Check(page.PreviousDisplay.Opacity == 0 && page.DisplayName.Opacity == 1 && page.DisplayMove.Y == 0,
+            "reopening the page clears unfinished transitions");
+        page.UpdateLayout();
+        Check(Descendants<TextBlock>(page).Where(text => text.ActualWidth > 0).All(text =>
+        {
+            var sample = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize,
+                FontWeight = text.FontWeight };
+            sample.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return sample.DesiredSize.Width <= text.ActualWidth + 1;
+        }), "mode details and monitor resolution fit their rows");
+        page.Refresh(false);
+        page.UpdateLayout();
     }
 
     static void MixerHighlight(MixerView page, Scrubber[] sliders, bool render)
@@ -533,6 +572,13 @@ static class Program
         Click(window.SettingsView, "Экран и режимы");
         Check(list.Children.Cast<UIElement>().All(row => row.RenderTransform is TranslateTransform { HasAnimatedProperties: true }),
             "mode rows slide individually from settings");
+        window.FinishEdgePull(new Vector(50, 1), true);
+        window.FinishEdgePull(new Vector(0, 14), true);
+        window.FinishEdgePull(new Vector(0, 0), true);
+        Check(window.MenuView.Visibility == Visibility.Collapsed, "horizontal, short and cancelled pulls keep menu closed");
+        window.FinishEdgePull(new Vector(3, 35), true);
+        Check(window.MenuView.Visibility == Visibility.Visible && window.MenuView.IsHitTestVisible,
+            "downward pull on the strip opens the main menu");
         app.Shutdown();
     }
 }

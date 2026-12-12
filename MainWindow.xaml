@@ -13,8 +13,15 @@
     </Window.Resources>
 
     <Grid>
-    <Border x:Name="EdgeZone" Width="140" Height="4" Background="#01000000" VerticalAlignment="Top"
-            MouseEnter="EdgeHover" MouseLeave="EdgeHover" Visibility="Collapsed"/>
+    <Border x:Name="EdgeZone" Width="114" Height="16" Background="#03000000" VerticalAlignment="Top"
+            Panel.ZIndex="1" Cursor="Hand" Visibility="Collapsed" Opacity="0"
+            MouseLeftButtonDown="Edge_Down" MouseMove="Edge_Move" MouseLeftButtonUp="Edge_Up"
+            LostMouseCapture="Edge_LostCapture" MouseRightButtonUp="Root_MouseRightButtonUp"
+            AllowDrop="True" DragEnter="Root_DragOver" DragOver="Root_DragOver" DragLeave="Root_DragLeave" Drop="Root_Drop">
+        <Border.RenderTransform><TranslateTransform x:Name="EdgeMove"/></Border.RenderTransform>
+        <Border x:Name="EdgeHandle" Width="84" Height="6" CornerRadius="3"
+                Background="#F0FFFFFF" BorderBrush="#C0000000" BorderThickness="1"/>
+    </Border>
     <Grid x:Name="Root" Width="620" Height="592" Opacity="0"
           HorizontalAlignment="Center" VerticalAlignment="Top" RenderTransformOrigin="0.5,0"
           MouseLeftButtonDown="Root_MouseLeftButtonDown" MouseLeftButtonUp="Root_MouseLeftButtonUp"
@@ -50,7 +57,7 @@
             <Grid x:Name="Host">
 
                 <local:MixerView x:Name="MixerPage" Width="380" Height="140" VerticalAlignment="Top"/>
-                <local:ModesView x:Name="ModesPage" Width="352" Height="266" VerticalAlignment="Top"/>
+                <local:ModesView x:Name="ModesPage" Width="368" Height="320" VerticalAlignment="Top"/>
                 <local:KaraokeView x:Name="KaraokePage" Width="380" Height="400" VerticalAlignment="Top"/>
                 <local:ActivitiesView x:Name="ActivitiesPage" Width="360" Height="164" VerticalAlignment="Top"/>
                 <Grid x:Name="ActivityView" Width="242" Height="34" VerticalAlignment="Top">

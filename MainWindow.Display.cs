@@ -7,9 +7,12 @@ public partial class MainWindow
 {
     Native.Display? _display;
     readonly DelayedAction _hideAtEdge;
-    bool _atEdge;
+    const double EdgeOpenDistance = 28;
+    readonly Spring _edgeShown = new(0, 300, 30), _edgePull = new(0, 440, 26);
+    Point _edgeStart;
+    bool _atEdge, _edgeDragged;
 
-    bool CanHide => Settings.AutoHide && !_hovered && !_bubbleHovered && !EdgeZone.IsMouseOver
+    bool CanHide => Settings.AutoHide && !_hovered && !_bubbleHovered
         && _grab == Grab.None && _panel == Panel.None && _transientView == null && !_dragOver
         && !_ringing && _forcedView == null && _view != View.Loading;
     bool IsConcealed => !_ringing && (_hiddenByFullscreen || _sentAway || _atEdge);
@@ -37,7 +40,8 @@ public partial class MainWindow
 
     void FollowWindow()
     {
-        if (Settings.Monitor != ModesView.Follow || _panel != Panel.None || _hovered || _bubbleHovered || _dragOver || _pickingArea) return;
+        if (Settings.Monitor != ModesView.Follow || _panel != Panel.None || _hovered || _bubbleHovered
+            || EdgeZone.IsMouseOver || EdgeZone.IsMouseCaptured || _dragOver || _pickingArea) return;
         IntPtr active = Native.ActiveMonitor(_hwnd);
         if (active != IntPtr.Zero && active != _display?.Handle) CenterOnScreen();
     }
@@ -45,7 +49,7 @@ public partial class MainWindow
     void ModesChanged(string setting)
     {
         if (setting == nameof(Settings.Monitor)) CenterOnScreen();
-        if (setting == nameof(Settings.GameMode))
+        if (setting == nameof(Settings.Mode))
         {
             SyncActivities();
             SyncBackdrop();
@@ -82,13 +86,64 @@ public partial class MainWindow
         }
         else if (!_atEdge) _hideAtEdge.Schedule(TimeSpan.FromSeconds(2));
 
-        EdgeZone.SetVisible(Settings.AutoHide && (_atEdge || EdgeZone.IsMouseOver) && !_sentAway && !_hiddenByFullscreen && _panel == Panel.None);
-        EdgeZone.Height = _atEdge ? 4 : Math.Max(4, Settings.Gap + 1);
+        bool show = _atEdge && !_sentAway && !_hiddenByFullscreen;
+        Root.IsHitTestVisible = !_atEdge;
+        if (!show && EdgeZone.IsMouseCaptured) EdgeZone.ReleaseMouseCapture();
+        EdgeZone.IsHitTestVisible = show;
+        _edgeShown.Target = show ? 1 : 0;
+        if (_sentAway || _hiddenByFullscreen) _edgeShown.Snap(0);
     }
 
-    void EdgeHover(object sender, MouseEventArgs e)
+    void PlaceEdge()
     {
-        UpdateTargets();
-        if (!_atEdge && _view == View.Media) UpdateLyric(true);
+        double shown = Math.Clamp(_edgeShown.Value, 0, 1);
+        EdgeZone.SetVisible(shown > 0);
+        if (shown == 0) return;
+        double progress = Math.Clamp(_edgePull.Value / EdgeOpenDistance, 0, 1);
+        EdgeMove.Y = _edgePull.Value - (1 - shown) * EdgeZone.Height;
+        EdgeHandle.Width = 84 + 24 * progress;
+        EdgeZone.Opacity = shown * (0.78 + 0.22 * progress);
+    }
+
+    void Edge_Down(object sender, MouseButtonEventArgs e)
+    {
+        if (!EdgeZone.CaptureMouse()) return;
+        _edgeStart = e.GetPosition(this);
+        _edgeDragged = false;
+    }
+
+    void Edge_Move(object sender, MouseEventArgs e)
+    {
+        if (!EdgeZone.IsMouseCaptured) return;
+        Vector movement = e.GetPosition(this) - _edgeStart;
+        _edgeDragged |= movement.Length >= DragThreshold;
+        double down = Math.Max(0, movement.Y);
+        _edgePull.Snap(down <= EdgeOpenDistance ? down : EdgeOpenDistance + RubberBand(down - EdgeOpenDistance, MaxPull));
+        PlaceEdge();
+    }
+
+    void Edge_LostCapture(object sender, MouseEventArgs e)
+    {
+        _edgePull.Target = 0;
+        StartShapeLoop();
+    }
+
+    void Edge_Up(object sender, MouseButtonEventArgs e)
+    {
+        if (!EdgeZone.IsMouseCaptured) return;
+        Vector movement = e.GetPosition(this) - _edgeStart;
+        EdgeZone.ReleaseMouseCapture();
+        FinishEdgePull(movement, _edgeDragged);
+    }
+
+    internal void FinishEdgePull(Vector movement, bool dragged)
+    {
+        if (movement.Y >= EdgeOpenDistance) ToggleMenu();
+        else if (!dragged && movement.Length < DragThreshold)
+        {
+            _atEdge = false;
+            UpdateTargets();
+            if (_view == View.Media) UpdateLyric(true);
+        }
     }
 }
