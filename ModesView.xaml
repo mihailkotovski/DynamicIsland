@@ -6,7 +6,7 @@
         <Button Style="{DynamicResource BackButton}" Content="ЭКРАН И РЕЖИМЫ" Click="Back_Click"/>
         <Button Style="{DynamicResource RowButton}" Click="Monitor_Click" ToolTip="Нажмите для смены экрана">
             <Grid>
-                <local:Icon Style="{DynamicResource RowIcon}" Kind="Windows"/>
+                <local:Icon Style="{DynamicResource RowIcon}" Kind="Monitor"/>
                 <TextBlock Style="{DynamicResource RowLabel}" Text="Монитор"/>
                 <TextBlock x:Name="DisplayName" Foreground="{DynamicResource Dim}" HorizontalAlignment="Right"
                            VerticalAlignment="Center" Margin="0,0,20,0"/>

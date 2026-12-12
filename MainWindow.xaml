@@ -519,7 +519,7 @@
                         </Button>
                         <Button Style="{StaticResource RowButton}" Click="Mixer_Click">
                             <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Loud"/>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Mixer"/>
                                 <TextBlock Style="{StaticResource RowLabel}" Text="Микшер звука"/>
                                 <local:Icon Style="{StaticResource RowChevron}"/>
                             </Grid>
@@ -552,7 +552,7 @@
                         <Button Style="{StaticResource BackButton}" Content="НАСТРОЙКИ" Click="SettingsBack_Click"/>
                         <Button Style="{StaticResource RowButton}" Click="Modes_Click">
                             <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Windows"/>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Monitor"/>
                                 <TextBlock Style="{StaticResource RowLabel}" Text="Экран и режимы"/>
                                 <local:Icon Style="{StaticResource RowChevron}"/>
                             </Grid>
@@ -585,14 +585,14 @@
                         </Button>
                         <Button Style="{StaticResource RowButton}" Click="AppVolume_Click">
                             <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Mid"/>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Volume"/>
                                 <TextBlock Style="{StaticResource RowLabel}" Text="Громкость приложения"/>
                                 <local:Toggle x:Name="AppVolumeSwitch" Style="{StaticResource RowSwitch}"/>
                             </Grid>
                         </Button>
                         <Button Style="{StaticResource RowButton}" Click="Network_Click">
                             <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Wifi"/>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Bell"/>
                                 <TextBlock Style="{StaticResource RowLabel}" Text="Уведомления о сети"/>
                                 <local:Toggle x:Name="NetworkSwitch" Style="{StaticResource RowSwitch}"/>
                             </Grid>
@@ -881,8 +881,9 @@
                                         </RadioButton>
                                     </UniformGrid>
                                 </Border>
-                                <Grid Height="40" Margin="12,0">
-                                    <local:Icon Style="{StaticResource RowIcon}" Kind="Drop"/>
+                                <Grid Height="40" Margin="12,0" Background="Transparent">
+                                    <local:Icon Style="{StaticResource RowIcon}" Kind="Drop"
+                                                MotionSource="{Binding RelativeSource={RelativeSource AncestorType=Grid}}"/>
                                     <TextBlock Style="{StaticResource RowLabel}" Text="Акцентный цвет" FontSize="13.5"/>
                                     <TextBlock x:Name="AccentText" FontSize="13.5" Foreground="{StaticResource Dim}"
                                                HorizontalAlignment="Right" VerticalAlignment="Center"/>
@@ -1018,7 +1019,8 @@
                         <Border Background="#1FFFFFFF" CornerRadius="12" Height="36" Margin="2,8,2,4" Cursor="IBeam"
                                 MouseLeftButtonDown="PlaceField_MouseLeftButtonDown">
                             <Grid Margin="12,0">
-                                <local:Icon Kind="Search" Width="15" Height="15" Fill="{StaticResource Dim}"
+                                <local:Icon Kind="Search" Width="16" Height="16" Fill="{StaticResource MenuInk}"
+                                            MotionSource="{Binding RelativeSource={RelativeSource AncestorType=Border}}"
                                             HorizontalAlignment="Left" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="PlaceHint" Text="Найти город" FontSize="13.5" Foreground="{StaticResource Faint}"
                                            Margin="27,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>

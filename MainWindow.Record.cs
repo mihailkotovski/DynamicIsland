@@ -55,7 +55,8 @@ public partial class MainWindow
         RecordBigLabel.Foreground = paused ? _orange : Brushes.White;
         RecordText.Opacity = BubbleRecordText.Opacity = RecordBigTime.Opacity = paused ? PausedOpacity : 1;
         RecordInfo.Text = DescribeRecording();
-        MenuRecordIcon.Fill = _obs.Recording ? _recordTint : _dim;
+        if (_obs.Recording) MenuRecordIcon.Fill = _recordTint;
+        else MenuRecordIcon.ClearValue(DynamicIsland.Icon.FillProperty);
         SyncRecordSetPage();
         _shownRecordSeconds = -1;
         UpdateRecord();

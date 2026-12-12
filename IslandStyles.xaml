@@ -2,6 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:local="clr-namespace:DynamicIsland">
     <SolidColorBrush x:Key="Dim" Color="#99FFFFFF"/>
+    <SolidColorBrush x:Key="MenuInk" Color="#E6EFF4FC"/>
     <SolidColorBrush x:Key="Orange" Color="#FF9F0A"/>
     <SolidColorBrush x:Key="Green" Color="#30D158"/>
     <SolidColorBrush x:Key="Red" Color="#FF453A"/>
@@ -105,9 +106,10 @@
     </Style>
 
     <Style x:Key="RowIcon" TargetType="local:Icon">
-        <Setter Property="Width" Value="17"/>
-        <Setter Property="Height" Value="17"/>
-        <Setter Property="Fill" Value="{StaticResource Dim}"/>
+        <Setter Property="MotionSource" Value="{Binding RelativeSource={RelativeSource AncestorType=Button}}"/>
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="18"/>
+        <Setter Property="Fill" Value="{StaticResource MenuInk}"/>
         <Setter Property="HorizontalAlignment" Value="Left"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace DynamicIsland;
@@ -9,7 +10,7 @@ public enum Glyph
     Mute, Quiet, Mid, Loud, Headphones, Speaker, Vpn, Offline, Wifi, Wired, Bell, Note, Battery, Minus, Plus, Chevron, Back,
     Timer, Gear, Lines, Quote, Sparkle, Rim, Expand, Windows, Power, Look, Size, Gap, Drop, Moon, Tray, Cross, Bolt, VpnOff, Bars, Update,
     Segments, Stars, Pointer, Record, Folder, Bulge, Sun, Cloud, CloudSun, CloudMoon, Rain, Snow, Storm, Fog, Qr, Pin, Location, Search,
-    Check, PointerText, Parting,
+    Check, PointerText, Parting, Monitor, Mixer, Volume,
 }
 
 public sealed class Icon : FrameworkElement
@@ -75,32 +76,12 @@ public sealed class Icon : FrameworkElement
         [Glyph.Plus] = new("plus", 0x10017C),
         [Glyph.Chevron] = new("chevron.right", 0x10018A),
         [Glyph.Back] = new("chevron.left", 0x100189),
-        [Glyph.Timer] = new("timer", 0x100431),
-        [Glyph.Gear] = new("gearshape.fill", 0x1008CC),
-        [Glyph.Lines] = new("text.alignleft", 0x100300),
-        [Glyph.Quote] = new("quote.bubble", 0x10032E),
-        [Glyph.Sparkle] = new("sparkle", 0x100AF8),
         [Glyph.Rim] = new("capsule.inset.filled", 0x100F9A),
-        [Glyph.Expand] = new("viewfinder", 0x1003B9),
         [Glyph.Windows] = new("square.grid.2x2.fill", 0x1006E7),
-        [Glyph.Update] = new("arrow.down.to.line", 0x100140),
-        [Glyph.Power] = new("power", 0x1001A8),
-        [Glyph.Look] = new("circle.righthalf.filled", 0x100003),
-        [Glyph.Size] = new("arrow.up.left.and.arrow.down.right", 0x10014A),
-        [Glyph.Gap] = new("arrow.up.to.line", 0x10013F),
-        [Glyph.Drop] = new("drop.fill", 0x100812),
         [Glyph.Moon] = new("moon.fill", 0x1001BA),
         [Glyph.Tray] = new("tray.fill", 0x100224),
         [Glyph.Cross] = new("xmark", 0x100184),
         [Glyph.Bolt] = new("bolt.fill", 0x1002E6),
-        [Glyph.Bars] = new("waveform", 0x10066B),
-        [Glyph.Segments] = new("rectangle.bottomthird.inset.filled", 0x100A28),
-        [Glyph.Stars] = new("sparkles", 0x1001BF),
-        [Glyph.Pointer] = new("cursorarrow", 0x100ACC),
-        [Glyph.PointerText] = new("contextualmenu.and.cursorarrow", 0x100C63),
-        [Glyph.Parting] = new("character.cursor.ibeam", 0x10016B),
-        [Glyph.Bulge] = new("cursorarrow.motionlines", 0x1008E0),
-        [Glyph.Record] = new("record.circle", 0x100899),
         [Glyph.Folder] = new("folder.fill", 0x100216),
         [Glyph.Sun] = new("sun.max.fill", 0x1001AE),
         [Glyph.Cloud] = new("cloud.fill", 0x1001C3),
@@ -111,9 +92,6 @@ public sealed class Icon : FrameworkElement
         [Glyph.Storm] = new("cloud.bolt.fill", 0x1001D3),
         [Glyph.Fog] = new("cloud.fog.fill", 0x1001CB),
         [Glyph.Qr] = new("qrcode", 0x100582),
-        [Glyph.Pin] = new("mappin.and.ellipse", 0x1003AB),
-        [Glyph.Location] = new("location.fill", 0x1002D2),
-        [Glyph.Search] = new("magnifyingglass", 0x1002AB),
         [Glyph.Check] = new("checkmark", 0x100185),
     };
 
@@ -128,11 +106,17 @@ public sealed class Icon : FrameworkElement
         nameof(Fill), typeof(Brush), typeof(Icon),
         new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty MotionSourceProperty = DependencyProperty.Register(
+        nameof(MotionSource), typeof(UIElement), typeof(Icon),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender,
+            (d, e) => ((Icon)d).ChangeSource((UIElement?)e.OldValue, (UIElement?)e.NewValue)));
+
     readonly FrameLoop _loop;
     Piece[]? _pieces;
     Stage[] _stages = [];
+    double _menuTime;
 
-    public Icon() => _loop = new FrameLoop(_ => Advance());
+    public Icon() => _loop = new FrameLoop(Advance);
 
     public Glyph Kind
     {
@@ -144,6 +128,49 @@ public sealed class Icon : FrameworkElement
     {
         get => (Brush)GetValue(FillProperty);
         set => SetValue(FillProperty, value);
+    }
+
+    public UIElement? MotionSource
+    {
+        get => (UIElement?)GetValue(MotionSourceProperty);
+        set => SetValue(MotionSourceProperty, value);
+    }
+
+    void ChangeSource(UIElement? before, UIElement? after)
+    {
+        if (before != null)
+        {
+            before.MouseEnter -= EnterRow;
+            IsVisibleChanged -= VisibilityChanged;
+            StopMotion();
+        }
+        if (after != null)
+        {
+            after.MouseEnter += EnterRow;
+            IsVisibleChanged += VisibilityChanged;
+            StartMotion();
+        }
+    }
+
+    void VisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (IsVisible) StartMotion();
+        else StopMotion();
+    }
+
+    void EnterRow(object sender, MouseEventArgs e) => StartMotion();
+
+    void StartMotion()
+    {
+        if (IsVisible && _pieces == null && SystemParameters.ClientAreaAnimation)
+            _loop.Start();
+    }
+
+    void StopMotion()
+    {
+        _loop.Stop();
+        _menuTime = 0;
+        InvalidateVisual();
     }
 
     public void Play(Glyph? from, double wait)
@@ -159,7 +186,7 @@ public sealed class Icon : FrameworkElement
         if (!Composite.TryGetValue(Kind, out var composite))
         {
             _pieces = null;
-            _loop.Stop();
+            if (MotionSource == null) _loop.Stop();
             return;
         }
 
@@ -193,8 +220,16 @@ public sealed class Icon : FrameworkElement
         return Math.Abs(to - stage.Shown) > Absent ? at + PieceStagger : at;
     }
 
-    bool Advance()
+    bool Advance(double dt)
     {
+        if (MotionSource != null && _pieces == null)
+        {
+            _menuTime += dt;
+            if (_menuTime >= MenuArt.Duration) _menuTime = 0;
+            InvalidateVisual();
+            return _menuTime > 0;
+        }
+
         double now = Clock.Elapsed.TotalSeconds;
         bool moving = false;
         for (int i = 0; i < _stages.Length; i++)
@@ -216,7 +251,9 @@ public sealed class Icon : FrameworkElement
         dc.PushTransform(new TranslateTransform((ActualWidth - size) / 2, (ActualHeight - size) / 2));
         dc.PushTransform(new ScaleTransform(size / GridSize, size / GridSize));
         if (_loop.Running && _pieces != null) DrawPieces(dc, _pieces);
-        else dc.DrawGeometry(Fill, null, Outline(Kind));
+        else if (_pieces != null || (MotionSource == null && Symbols.ContainsKey(Kind)))
+            dc.DrawGeometry(Fill, null, Outline(Kind));
+        else new MenuArt(dc, Fill, _menuTime).Draw(Kind);
         dc.Pop();
         dc.Pop();
     }

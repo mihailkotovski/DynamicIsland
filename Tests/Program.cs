@@ -368,6 +368,31 @@ static class Program
         Check(Alpha(3) == 0, "hover fades on leave");
     }
 
+    static void MenuIcons(IEnumerable<Glyph> kinds)
+    {
+        static byte[] Frame(Glyph kind, double time)
+        {
+            var visual = new DrawingVisual();
+            using (var dc = visual.RenderOpen()) new MenuArt(dc, Brushes.White, time).Draw(kind);
+            var image = new RenderTargetBitmap(24, 24, 96, 96, PixelFormats.Pbgra32);
+            image.Render(visual);
+            var pixels = new byte[24 * 24 * 4];
+            image.CopyPixels(pixels, 24 * 4, 0);
+            return pixels;
+        }
+
+        Glyph[] weather = [Glyph.Sun, Glyph.Moon, Glyph.Cloud, Glyph.CloudSun, Glyph.CloudMoon,
+            Glyph.Rain, Glyph.Snow, Glyph.Storm, Glyph.Fog];
+        foreach (var kind in kinds.Union(weather))
+        {
+            var rest = Frame(kind, 0);
+            var end = Frame(kind, MenuArt.Duration);
+            Check(rest.Any(value => value != 0) && !rest.SequenceEqual(Frame(kind, .36)) &&
+                rest.Zip(end, (a, b) => Math.Abs(a - b)).Sum() < 256,
+                $"{kind} animates and settles back to its original silhouette");
+        }
+    }
+
     static void Pages(bool render)
     {
         var app = new Application();
@@ -390,8 +415,10 @@ static class Program
         window.KaraokePage.Seek += at => sought = at;
         ((Button)window.KaraokePage.Rows.Children[4]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(sought == TimeSpan.FromSeconds(12), "line click seeks to its timestamp");
+        var menuKinds = new HashSet<Glyph>();
         foreach (FrameworkElement view in new FrameworkElement[] { window.ModesPage, window.KaraokePage, window.MixerPage,
-            window.ActivityView, window.ActivitiesPage, window.MenuView, window.SettingsView })
+            window.ActivityView, window.ActivitiesPage, window.MenuView, window.SettingsView, window.LookView,
+            window.LyricsPage, window.WeatherView, window.PlaceView })
         {
             view.Visibility = Visibility.Visible;
             view.Opacity = 1;
@@ -400,6 +427,14 @@ static class Program
             view.Arrange(new Rect(size));
             view.UpdateLayout();
             Check(view.ActualWidth == view.Width && view.ActualHeight == view.Height, view.Name + " layout");
+            var icons = Descendants<Icon>(view).Where(icon => icon.Style == window.Resources["RowIcon"]
+                || icon.Kind == Glyph.Search).ToArray();
+            if (icons.Length > 0)
+            {
+                Check(icons.All(icon => icon.MotionSource is { } source && source.IsAncestorOf(icon)),
+                    view.Name + " icons respond to their containing rows");
+                menuKinds.UnionWith(icons.Select(icon => icon.Kind));
+            }
             if (view == window.KaraokePage) WrappedLyrics(window.KaraokePage);
             if (view == window.ModesPage) ModeAnimation(window.ModesPage);
             if (view == window.MixerPage)
@@ -477,6 +512,8 @@ static class Program
             if (view == window.KaraokePage) KaraokeEdges(window.KaraokePage, lines, render);
             view.Visibility = Visibility.Collapsed;
         }
+        Check(menuKinds.Contains(Glyph.Gear) && menuKinds.Contains(Glyph.Search), "menu and search use motion icons");
+        MenuIcons(menuKinds);
         static void Click(FrameworkElement page, string label)
         {
             var button = Descendants<Button>(page).Single(b => b.Content is Grid grid &&
