@@ -10,14 +10,13 @@
             <Image Source="{Binding}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/>
         </DataTemplate>
         <DataTemplate x:Key="Channel">
-            <Grid x:Name="ChannelRow" Height="42" Background="Transparent">
+            <Grid Height="42" Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="40"/>
                     <ColumnDefinition/>
-                    <ColumnDefinition Width="148"/>
-                    <ColumnDefinition Width="54"/>
+                    <ColumnDefinition Width="138"/>
+                    <ColumnDefinition Width="64"/>
                 </Grid.ColumnDefinitions>
-                <Border x:Name="Hover" Grid.ColumnSpan="4" Background="#1EFFFFFF" CornerRadius="14" Opacity="0"/>
                 <Button Style="{DynamicResource PlainButton}" Margin="4,0,0,0" Click="Mute_Click"
                         ToolTip="Включить или выключить звук" Foreground="{Binding Tint}" Content="{Binding Badge}"
                         FontSize="14" FontWeight="SemiBold"/>
@@ -40,39 +39,17 @@
                 <DataTrigger Binding="{Binding Channel.ProcessId}" Value="{x:Null}">
                     <Setter TargetName="Muted" Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
-                <Trigger SourceName="ChannelRow" Property="IsMouseOver" Value="True">
-                    <Trigger.EnterActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.10"/>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </Trigger.EnterActions>
-                    <Trigger.ExitActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </Trigger.ExitActions>
-                </Trigger>
             </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
-    <Grid Margin="10,8,10,14">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="34"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition/>
-        </Grid.RowDefinitions>
-        <local:RowList>
-            <Button Style="{DynamicResource BackButton}" Content="МИКШЕР ЗВУКА" Click="Back_Click"/>
-        </local:RowList>
-        <ContentControl Grid.Row="1" x:Name="Master" ContentTemplate="{StaticResource Channel}" HorizontalContentAlignment="Stretch"/>
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+    <local:RowList x:Name="Rows" Margin="10,8,10,14">
+        <Button Style="{DynamicResource BackButton}" Content="МИКШЕР ЗВУКА" Click="Back_Click"/>
+        <ContentControl x:Name="Master" ContentTemplate="{StaticResource Channel}" HorizontalContentAlignment="Stretch"/>
+        <ScrollViewer x:Name="Scroll" MaxHeight="252" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"
+                      Focusable="False" ScrollChanged="Scroll_Changed">
             <ItemsControl x:Name="Apps" ItemTemplate="{StaticResource Channel}"/>
         </ScrollViewer>
-        <TextBlock Grid.Row="2" x:Name="Hint" VerticalAlignment="Center" HorizontalAlignment="Center"
+        <TextBlock x:Name="Hint" Height="42" TextAlignment="Center" Padding="0,12,0,0"
                    Foreground="{DynamicResource Dim}" FontSize="13"/>
-    </Grid>
+    </local:RowList>
 </UserControl>

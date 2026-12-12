@@ -34,13 +34,6 @@
                 <local:Toggle x:Name="EconomySwitch" Style="{DynamicResource RowSwitch}"/>
             </Grid>
         </Button>
-        <Button Style="{DynamicResource RowButton}" Click="Toggle_Click" Tag="Activities" ToolTip="Показывать прогресс операций и загрузок">
-            <Grid>
-                <local:Icon Style="{DynamicResource RowIcon}" Kind="Bars"/>
-                <TextBlock Style="{DynamicResource RowLabel}" Text="Текущие операции"/>
-                <local:Toggle x:Name="ActivitiesSwitch" Style="{DynamicResource RowSwitch}"/>
-            </Grid>
-        </Button>
         <TextBlock Margin="12,6,12,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Dim}"
                    Text="Для возврата наведите курсор на центр верхнего края. Игровой режим оставляет звонок таймера."/>
     </local:RowList>

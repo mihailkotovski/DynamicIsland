@@ -110,10 +110,12 @@ static class Program
             File.WriteAllText(path + ".part", "data");
             var service = new ActivityService();
             var now = DateTime.UtcNow;
-            Check(service.Downloads(folder, now).Single().Percent == null, "unknown total stays unknown");
+            Check(service.Downloads(folder, now).Single() is { Percent: null, IsDownload: true, Waiting: false, Name: "test.bin" },
+                "browser download shows file name without guessing progress");
+            Check(service.Downloads(folder, now.AddSeconds(6)).Single().Waiting, "unchanged download stops moving");
             Check(!service.Downloads(folder, now.AddMinutes(2)).Any(), "ignore stale partial files");
             File.AppendAllText(path + ".part", "more data");
-            Check(service.Downloads(folder, now.AddMinutes(3)).Any(), "track long downloads by size");
+            Check(!service.Downloads(folder, now.AddMinutes(3)).Single().Waiting, "growth resumes the download indicator");
         }
         finally
         {
@@ -123,6 +125,7 @@ static class Program
 
         Check(ActivityService.FromCaption("explorer", "Выполнено 37%")?.Percent == 37, "Explorer progress");
         Check(ActivityService.FromCaption("7zG", "82 % Extract")?.Percent == 82, "archive progress");
+        Check(ActivityService.FromCaption("IDMan", "62% demo.zip") is { IsDownload: true, Percent: 62 }, "download with known progress");
         Check(ActivityService.FromCaption("unknown", "50%") == null, "ignore unrelated windows");
     }
 
@@ -334,6 +337,37 @@ static class Program
         Check(before != toggle.ThumbPosition, "toggle has distinct end position");
     }
 
+    static void MixerHighlight(MixerView page, Scrubber[] sliders, bool render)
+    {
+        var rows = page.Rows;
+        void Settle()
+        {
+            for (int i = 0; i < 120 && rows.Advance(1.0 / 60); i++) { }
+        }
+        int Alpha(int index)
+        {
+            var image = new RenderTargetBitmap((int)page.Width, (int)page.Height, 96, 96, PixelFormats.Pbgra32);
+            image.Render(page);
+            var point = sliders[index].TranslatePoint(new Point(0, 12), page);
+            var pixel = new byte[4];
+            image.CopyPixels(new Int32Rect(16, (int)point.Y, 1, 1), pixel, 4, 0);
+            return pixel[3];
+        }
+        Check(Alpha(0) == 0, "mixer starts without a highlight");
+        rows.Highlight(rows.NestedRow!(sliders[0]));
+        Settle();
+        Check(Alpha(0) >= 28 && Alpha(3) == 0, "master hover covers the row");
+        rows.Highlight(rows.NestedRow(sliders[3]));
+        rows.Advance(.06);
+        Check(Alpha(1) >= 28, "highlight travels from master to app");
+        Settle();
+        Check(Alpha(0) == 0 && Alpha(3) >= 28, "app hover settles on the selected row");
+        if (render) RenderPage(page, "MixerHover");
+        rows.Highlight(null);
+        Settle();
+        Check(Alpha(3) == 0, "hover fades on leave");
+    }
+
     static void Pages(bool render)
     {
         var app = new Application();
@@ -343,7 +377,10 @@ static class Program
             new(0, "Системные звуки", 100, false), new((uint)Environment.ProcessId, "DynamicIsland", 100, false),
             new(1, "Discord", 80, false), new(2, "Firefox", 100, true), new(3, "Music", 48, false)];
         window.MixerPage.ShowChannels(channels);
-        window.ActivitiesPage.Refresh([new("Файлы", "Выполнено 42%", "42%", 42), new("Загрузка", "Demo.zip", "126 МБ", null)]);
+        LiveTask[] tasks = [new("Demo.zip", "Загрузка", "126 МБ", null, IsDownload: true), new("Файлы", "Выполнено 42%", "42%", 42)];
+        window.ShowActivities(tasks);
+        Check(window.LiveName.Text == "Demo.zip" && window.LiveMore.Text == "+1" && window.LiveValue.Text == "126 МБ"
+            && ReferenceEquals(window.MediaIndicator.DataContext, tasks[0]), "compact and media indicators share the leading download");
         var lines = Enumerable.Range(0, 15).Select(i => new LyricsService.Line(TimeSpan.FromSeconds(i * 3), "Строка для проверки " + i)).ToArray();
         lines[0] = new(TimeSpan.Zero, "Swag, всё горит в пепле Blackberry slims'ов");
         window.KaraokePage.Update("Караоке", true, false, TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(1), 0, lines);
@@ -354,7 +391,7 @@ static class Program
         ((Button)window.KaraokePage.Rows.Children[4]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(sought == TimeSpan.FromSeconds(12), "line click seeks to its timestamp");
         foreach (FrameworkElement view in new FrameworkElement[] { window.ModesPage, window.KaraokePage, window.MixerPage,
-            window.ActivitiesPage, window.MenuView, window.SettingsView })
+            window.ActivityView, window.ActivitiesPage, window.MenuView, window.SettingsView })
         {
             view.Visibility = Visibility.Visible;
             view.Opacity = 1;
@@ -372,8 +409,7 @@ static class Program
                 var buttons = Descendants<Button>(view).Where(b => b.ToolTip != null).ToArray();
                 Check(buttons.Select(b => b.Content).SequenceEqual(new object[] { Glyph.Loud, Glyph.Windows, Glyph.Rim, "D", "F", "M" }),
                     "mixer distinguishes master, system, island and apps without icons");
-                var plates = Descendants<Border>(view).Where(b => b.Name == "Hover").ToArray();
-                Check(plates.Length == channels.Count && plates.All(b => b.Opacity == 0), "mixer has no permanent highlight");
+                MixerHighlight(window.MixerPage, sliders, render);
                 channels[3] = channels[3] with { Percent = 62 };
                 window.MixerPage.ShowChannels(channels);
                 Check(sliders[3].ThumbPosition == .62 && sliders.SequenceEqual(Descendants<Scrubber>(view)), "volume refresh preserves mixer controls");
@@ -384,7 +420,60 @@ static class Program
                 view.UpdateLayout();
                 Check(Descendants<Image>(buttons[5]).Any(image => image.Source == icon), "mixer renders shell images");
             }
+            if (view == window.ActivitiesPage)
+            {
+                var indicators = Descendants<ActivityIndicator>(view).ToArray();
+                Check(indicators[1].Progress.Progress == .42 && indicators[1].Download.Visibility == Visibility.Collapsed,
+                    "file operations show actual progress");
+                var download = indicators[0];
+                Check(download.Progress.Visibility == Visibility.Collapsed && download.Download.Visibility == Visibility.Visible,
+                    "unknown download size uses an arrow without a ring");
+                download.Advance(.22);
+                double start = download.ArrowMove.Y;
+                tasks[0] = tasks[0] with { Value = "128 МБ" };
+                window.ShowActivities(tasks);
+                view.UpdateLayout();
+                Check(Descendants<ActivityIndicator>(view).First() == download && download.ArrowMove.Y == start,
+                    "size refresh keeps the arrow in motion");
+                download.Advance(.17);
+                Check(download.ArrowMove.Y > start && download.ArrowStretch.ScaleY > 1 && download.TrayMove.Y == 0,
+                    "arrow stretches during the dive, before impact");
+                download.Advance(.13);
+                Check(download.TrayMove.Y > 1 && download.ArrowStretch.ScaleY < 1, "tray yields as the arrow compresses");
+                download.Advance(.17);
+                Check(download.TrayMove.Y < 0 && download.ArrowMove.Y < 0, "tray and arrow rebound");
+                download.Advance(.31);
+                Check(Math.Abs(download.ArrowMove.Y) < .001 && Math.Abs(download.ArrowStretch.ScaleY - 1) < .001 &&
+                    download.TrayMove.Y == 0 && download.Arrow.Opacity == 1, "cycle returns to rest without blinking");
+                download.Advance(.52);
+                window.ShowActivities([tasks[0] with { Waiting = true }, tasks[1]]);
+                view.UpdateLayout();
+                Check(download.ArrowMove.Y == 0 && download.ArrowStretch.Value.IsIdentity &&
+                    download.TrayMove.Y == 0 && download.TrayStretch.Value.IsIdentity, "waiting restores the resting pose");
+                window.ShowActivities(tasks);
+                view.UpdateLayout();
+            }
             if (render) RenderPage(view, view.Name);
+            if (view == window.MixerPage)
+            {
+                var mixer = window.MixerPage;
+                mixer.ShowChannels([.. channels, new(4, "Player", 50, false), new(5, "Browser", 20, false)]);
+                var full = new Size(mixer.Width, mixer.Height);
+                mixer.Measure(full);
+                mixer.Arrange(new Rect(full));
+                mixer.Scroll.ScrollToVerticalOffset(24);
+                mixer.UpdateLayout();
+                var first = Descendants<Scrubber>(mixer.Apps).First();
+                mixer.Rows.Highlight(mixer.Rows.NestedRow!(first));
+                for (int i = 0; i < 120 && mixer.Rows.Advance(1.0 / 60); i++) { }
+                var image = new RenderTargetBitmap((int)full.Width, (int)full.Height, 96, 96, PixelFormats.Pbgra32);
+                image.Render(mixer);
+                int y = (int)mixer.Scroll.TranslatePoint(default, mixer).Y;
+                var pixels = new byte[4 * 18];
+                image.CopyPixels(new Int32Rect(30, y - 9, 1, 18), pixels, 4, 0);
+                Check(mixer.Scroll.VerticalOffset == 24 && pixels[3] == 0 && pixels[^1] >= 28,
+                    "partly scrolled highlight stays below master");
+            }
             if (view == window.KaraokePage) KaraokeEdges(window.KaraokePage, lines, render);
             view.Visibility = Visibility.Collapsed;
         }
@@ -394,8 +483,12 @@ static class Program
                 grid.Children.OfType<TextBlock>().Any(text => text.Text == label));
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
-        Click(window.MenuView, "Текущие операции");
-        Check(window.ActivitiesPage.Visibility == Visibility.Visible, "open activities via menu");
+        Check(!Descendants<TextBlock>(window.MenuView).Concat(Descendants<TextBlock>(window.ModesPage))
+            .Any(text => text.Text == "Текущие операции"), "no duplicate entries in menu or modes");
+        Click(window.SettingsView, "Текущие операции");
+        Check(window.ActivitiesPage.Visibility == Visibility.Visible, "open activities via settings");
+        Descendants<Button>(window.ActivitiesPage).First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(window.SettingsView.Visibility == Visibility.Visible, "activities return to settings");
         Click(window.SettingsView, "Экран и режимы");
         Check(window.ModesPage.Visibility == Visibility.Visible, "open modes via settings");
         var list = (RowList)window.ModesPage.Content;

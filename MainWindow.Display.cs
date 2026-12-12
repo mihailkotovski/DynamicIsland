@@ -45,9 +45,9 @@ public partial class MainWindow
     void ModesChanged(string setting)
     {
         if (setting == nameof(Settings.Monitor)) CenterOnScreen();
-        if (setting is nameof(Settings.Activities) or nameof(Settings.GameMode)) SyncActivities();
         if (setting == nameof(Settings.GameMode))
         {
+            SyncActivities();
             SyncBackdrop();
             SyncGlass(true);
             UpdatePointerLyric();

@@ -16,7 +16,6 @@ public partial class ModesView : UserControl
         AutoHideSwitch.Set(Settings.AutoHide, animate);
         GameModeSwitch.Set(Settings.GameMode, animate);
         EconomySwitch.Set(Settings.Economy, animate);
-        ActivitiesSwitch.Set(Settings.Activities, animate);
         RefreshMonitor();
     }
 
@@ -47,7 +46,6 @@ public partial class ModesView : UserControl
             case nameof(Settings.AutoHide): Settings.AutoHide = !Settings.AutoHide; break;
             case nameof(Settings.GameMode): Settings.GameMode = !Settings.GameMode; break;
             case nameof(Settings.Economy): Settings.Economy = !Settings.Economy; break;
-            case nameof(Settings.Activities): Settings.Activities = !Settings.Activities; break;
         }
         Refresh(true);
         Changed?.Invoke(setting);

@@ -1,7 +1,5 @@
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Media.Animation;
-using static DynamicIsland.Motion;
 
 namespace DynamicIsland;
 
@@ -34,11 +32,12 @@ public partial class MainWindow
         _nextScan = 0;
         if (!Settings.Activities || Settings.GameMode)
         {
-            _activities = [];
             _activityService = new ActivityService();
+            ShowActivities([]);
+            return;
         }
-        else _ = ScanActivities();
-        ShowActivities();
+        _ = ScanActivities();
+        ShowActivities(_activities);
     }
 
     async Task ScanActivities()
@@ -50,8 +49,7 @@ public partial class MainWindow
         {
             var tasks = await Task.Run(_activityService.Read);
             if (version != _scanVersion || _activities.SequenceEqual(tasks)) return;
-            _activities = tasks;
-            ShowActivities();
+            ShowActivities(tasks);
             UpdateView();
         }
         catch (Exception ex) { App.Log(ex); }
@@ -62,23 +60,23 @@ public partial class MainWindow
         }
     }
 
-    void ShowActivities()
+    internal void ShowActivities(LiveTask[] tasks)
     {
-        ActivityCount.Text = HasActivity ? _activities.Length.ToString() : Settings.Activities ? "" : "Выкл";
+        _activities = tasks;
+        ActivityCount.Text = HasActivity ? _activities.Length.ToString() :
+            !Settings.Activities ? "Выкл" : Settings.GameMode ? "Пауза" : "Вкл";
         ActivitiesPage.Refresh(_activities);
         if (_view == View.Activities) UpdateTargets();
-        if (!HasActivity) return;
-        var task = _activities[0];
-        LiveName.Text = task.Title + (_activities.Length > 1 ? "  +" + (_activities.Length - 1) : "");
+        var task = _activities.FirstOrDefault();
+        LiveIndicator.DataContext = MediaIndicator.DataContext = task;
+        if (task == null)
+        {
+            ActivityHit.ToolTip = ActivityView.ToolTip = null;
+            return;
+        }
+        LiveName.Text = task.Name;
+        LiveMore.Text = _activities.Length > 1 ? "+" + (_activities.Length - 1) : "";
         LiveValue.Text = task.Value;
-        ActivityHit.ToolTip = task.Title + " · " + task.Value;
-        LiveDownload.SetVisible(task.Percent == null);
-        ActivityDownload.SetVisible(task.Percent == null);
-        LiveRing.SetVisible(task.Percent != null);
-        ActivityRing.SetVisible(task.Percent != null);
-        if (task.Percent is not int percent) return;
-        var fill = new DoubleAnimation(percent / 100d, Ms(300));
-        LiveRing.BeginAnimation(Ring.ProgressProperty, fill);
-        ActivityRing.BeginAnimation(Ring.ProgressProperty, fill);
+        ActivityHit.ToolTip = ActivityView.ToolTip = task.Name + " · " + task.Value + "\n" + task.Subtitle;
     }
 }

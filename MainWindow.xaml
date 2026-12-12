@@ -50,17 +50,22 @@
             <Grid x:Name="Host">
 
                 <local:MixerView x:Name="MixerPage" Width="380" Height="140" VerticalAlignment="Top"/>
-                <local:ModesView x:Name="ModesPage" Width="352" Height="306" VerticalAlignment="Top"/>
+                <local:ModesView x:Name="ModesPage" Width="352" Height="266" VerticalAlignment="Top"/>
                 <local:KaraokeView x:Name="KaraokePage" Width="380" Height="400" VerticalAlignment="Top"/>
                 <local:ActivitiesView x:Name="ActivitiesPage" Width="360" Height="164" VerticalAlignment="Top"/>
                 <Grid x:Name="ActivityView" Width="242" Height="34" VerticalAlignment="Top">
-                    <local:Ring x:Name="LiveRing" Width="18" Height="18" HorizontalAlignment="Left"
-                                Margin="10,0,0,0" Stroke="{StaticResource Green}"/>
-                    <local:Icon x:Name="LiveDownload" Width="18" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                Kind="Update" Fill="{StaticResource Green}" Margin="10,0,0,0" Visibility="Collapsed"/>
-                    <TextBlock x:Name="LiveName" Margin="36,0,78,0" VerticalAlignment="Center" FontSize="13"
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="36"/>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <local:ActivityIndicator x:Name="LiveIndicator" Width="19" Height="19" Margin="5,0,0,0"/>
+                    <TextBlock x:Name="LiveName" Grid.Column="1" VerticalAlignment="Center" FontSize="13"
                                FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="LiveValue" Margin="0,0,14,0" VerticalAlignment="Center" HorizontalAlignment="Right"
+                    <TextBlock x:Name="LiveMore" Grid.Column="2" Margin="4,0,0,0" VerticalAlignment="Center"
+                               FontSize="12" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="LiveValue" Grid.Column="3" Margin="8,0,14,0" VerticalAlignment="Center"
                                FontSize="12" Foreground="{StaticResource Green}"/>
                 </Grid>
                 <Grid x:Name="IdleView" Width="118" Height="34" HorizontalAlignment="Center" VerticalAlignment="Top">
@@ -462,7 +467,7 @@
                     </Button>
                 </Grid>
 
-                <Grid x:Name="MenuView" Width="300" Height="448" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="MenuView" Width="300" Height="408" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <local:RowList Margin="10,14,10,0">
                         <TextBlock Style="{StaticResource Caption}" Text="DYNAMIC ISLAND" Margin="12,0,0,6"/>
                         <Button Style="{StaticResource RowButton}" Click="TimerRow_Click">
@@ -519,15 +524,6 @@
                                 <local:Icon Style="{StaticResource RowChevron}"/>
                             </Grid>
                         </Button>
-                        <Button Style="{StaticResource RowButton}" Click="Activities_Click">
-                            <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Bars"/>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Текущие операции"/>
-                                <TextBlock x:Name="ActivityCount" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                           Foreground="{StaticResource Dim}" Margin="0,0,20,0"/>
-                                <local:Icon Style="{StaticResource RowChevron}"/>
-                            </Grid>
-                        </Button>
                         <Button Style="{StaticResource RowButton}" Click="SettingsRow_Click">
                             <Grid>
                                 <local:Icon Style="{StaticResource RowIcon}" Kind="Gear"/>
@@ -551,7 +547,7 @@
                     </local:RowList>
                 </Grid>
 
-                <Grid x:Name="SettingsView" Width="320" Height="414" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="SettingsView" Width="320" Height="454" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <local:RowList Margin="10,8,10,0">
                         <Button Style="{StaticResource BackButton}" Content="НАСТРОЙКИ" Click="SettingsBack_Click"/>
                         <Button Style="{StaticResource RowButton}" Click="Modes_Click">
@@ -569,6 +565,15 @@
                                     <TextBlock x:Name="LyricsState" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
                                     <local:Icon Style="{StaticResource RowChevron}" Margin="8,1,0,0"/>
                                 </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource RowButton}" Click="Activities_Click">
+                            <Grid>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Folder"/>
+                                <TextBlock Style="{StaticResource RowLabel}" Text="Текущие операции"/>
+                                <TextBlock x:Name="ActivityCount" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           Foreground="{StaticResource Dim}" Margin="0,0,20,0"/>
+                                <local:Icon Style="{StaticResource RowChevron}"/>
                             </Grid>
                         </Button>
                         <Button Style="{StaticResource RowButton}" Click="Rim_Click">
@@ -1060,11 +1065,7 @@
                     <Border.RenderTransform>
                         <TranslateTransform x:Name="ActivityMove"/>
                     </Border.RenderTransform>
-                    <Grid>
-                        <local:Ring x:Name="ActivityRing" Width="18" Height="18" Stroke="{StaticResource Green}"/>
-                        <local:Icon x:Name="ActivityDownload" Kind="Update" Fill="{StaticResource Green}"
-                                    Width="18" Height="18" Visibility="Collapsed"/>
-                    </Grid>
+                    <local:ActivityIndicator x:Name="MediaIndicator" Width="19" Height="19"/>
                 </Border>
                 <local:Equalizer x:Name="Eq" Bars="8" Few="5" Width="21" Height="16" IsHitTestVisible="False">
                     <local:Equalizer.RenderTransform>

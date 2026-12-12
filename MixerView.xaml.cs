@@ -42,7 +42,16 @@ public partial class MixerView : UserControl
     Row[]? _rows;
     AudioService? _audio;
     public event Action? Back;
-    public MixerView() => InitializeComponent();
+    public MixerView()
+    {
+        InitializeComponent();
+        Rows.NestedRow = hit => Master.IsAncestorOf(hit) ? Master : Apps.ContainerFromElement(hit) as FrameworkElement;
+    }
+
+    void Scroll_Changed(object sender, ScrollChangedEventArgs e)
+    {
+        if (Rows.IsMouseOver) Rows.FollowPointer();
+    }
 
     internal void Refresh(AudioService audio)
     {

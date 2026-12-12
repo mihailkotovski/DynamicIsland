@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace DynamicIsland;
 
-sealed record LiveTask(string Title, string Detail, string Value, int? Percent);
+sealed record LiveTask(string Name, string Subtitle, string Value, int? Percent, bool IsDownload = false, bool Waiting = false);
 
 sealed class ActivityService
 {
@@ -57,7 +57,8 @@ sealed class ActivityService
 
     internal static LiveTask? FromCaption(string process, string caption)
     {
-        string? title = process.ToLowerInvariant() switch
+        string app = process.ToLowerInvariant();
+        string? title = app switch
         {
             "explorer" => "Файлы",
             "7zg" or "7zfm" => "7-Zip",
@@ -68,7 +69,7 @@ sealed class ActivityService
         Match match = Progress.Match(caption);
         if (title == null || !match.Success) return null;
         int progress = int.Parse(match.Groups[1].Value);
-        return new(title, caption, progress + "%", progress);
+        return new(title, caption, progress + "%", progress, IsDownload: app is "idman" or "fdm");
     }
 
     internal IEnumerable<LiveTask> Downloads(string folder, DateTime now)
@@ -89,7 +90,9 @@ sealed class ActivityService
             double megabytes = file.Length / 1048576d;
             string size = megabytes < 1 ? $"{file.Length / 1024} КБ" :
                 megabytes < 1024 ? $"{megabytes:0.#} МБ" : $"{megabytes / 1024:0.#} ГБ";
-            yield return new("Загрузка", Path.GetFileNameWithoutExtension(file.Name), size, null);
+            bool waiting = now - changed > TimeSpan.FromSeconds(5);
+            yield return new(Path.GetFileNameWithoutExtension(file.Name), waiting ? "Нет новых данных" : "Загрузка",
+                size, null, IsDownload: true, Waiting: waiting);
         }
         foreach (string key in _downloads.Keys.Where(k => !present.Contains(k)).ToArray()) _downloads.Remove(key);
     }

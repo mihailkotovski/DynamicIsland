@@ -37,13 +37,13 @@ public partial class MainWindow : Window
         [View.TimerSet] = new(300, 190, 38),
         [View.RecordBig] = new(340, 92, 40),
         [View.RecordSet] = new(320, 92, 40),
-        [View.Menu] = new(300, 448, 34),
+        [View.Menu] = new(300, 408, 34),
         [View.Mixer] = new(380, 140, 34),
-        [View.Modes] = new(352, 306, 34),
+        [View.Modes] = new(352, 266, 34),
         [View.Karaoke] = new(380, 400, 36),
         [View.Activities] = new(360, 164, 34),
         [View.Activity] = new(242, 34, 17),
-        [View.Settings] = new(320, 414, 34),
+        [View.Settings] = new(320, 454, 34),
         [View.Look] = new(352, LookHeight, 34),
         [View.Shelf] = new(380, 136, 34),
         [View.Weather] = new(340, 190, 34),
@@ -68,9 +68,9 @@ public partial class MainWindow : Window
         [View.MediaBig] = new(20, 20, 64, 22, 52, 38, 26, 1),
     };
 
-    static readonly View[] MenuPages = [View.Mixer, View.Activities, View.Settings, View.Look, View.TimerSet, View.TimerBig, View.RecordSet, View.RecordBig, View.Shelf, View.Weather, View.Qr];
+    static readonly View[] MenuPages = [View.Mixer, View.Settings, View.Look, View.TimerSet, View.TimerBig, View.RecordSet, View.RecordBig, View.Shelf, View.Weather, View.Qr];
 
-    static readonly View[] SettingsPages = [View.Modes, View.Update, View.Lyrics];
+    static readonly View[] SettingsPages = [View.Modes, View.Activities, View.Update, View.Lyrics];
 
     static readonly View[] WeatherPages = [View.Place];
 
@@ -196,7 +196,7 @@ public partial class MainWindow : Window
         ModesPage.Back += () => ShowPanel(Panel.Settings);
         ModesPage.Changed += ModesChanged;
         MixerPage.Back += () => ShowPanel(Panel.Menu);
-        ActivitiesPage.Back += () => ShowPanel(Panel.Menu);
+        ActivitiesPage.Back += () => ShowPanel(Panel.Settings);
         ActivitiesPage.Changed += SyncActivities;
         KaraokePage.Back += () => ShowPanel(Panel.Player);
         KaraokePage.Seek += at =>
@@ -468,7 +468,7 @@ public partial class MainWindow : Window
         _view = target;
         if (target == View.Modes) ModesPage.Refresh(false);
         if (target == View.Mixer) RefreshMixer();
-        if (target == View.Activities) ShowActivities();
+        if (target == View.Activities) ShowActivities(_activities);
         if (target == View.Karaoke) UpdateKaraoke();
         if (target == View.MediaBig) UpdatePlayerLyrics(true);
         else ShowLyricsPlaceholder(false);
