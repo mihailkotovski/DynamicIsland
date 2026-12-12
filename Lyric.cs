@@ -8,8 +8,11 @@ namespace DynamicIsland;
 
 public sealed class Lyric : FrameworkElement
 {
-    const double FontSize = 14, LineHeight = 18;
-    const int MaxLines = 2;
+    readonly bool _karaoke;
+    double FontSize => _karaoke ? 19 : 14;
+    internal const double KaraokeLineHeight = 24;
+    double LineHeight => _karaoke ? KaraokeLineHeight : 18;
+    int MaxLines => _karaoke ? int.MaxValue : 2;
     const double SweepEdge = 26;
     const double RowEdgeSlack = 0.5;
     const double PartedRowSlack = 4;
@@ -45,10 +48,11 @@ public sealed class Lyric : FrameworkElement
     int[] _letterRows = [];
     bool _partMoving;
 
-    public Lyric(string words)
+    public Lyric(string words, bool karaoke = false)
     {
+        _karaoke = karaoke;
         _words = words;
-        _wordless = IsWordless(words);
+        _wordless = karaoke ? string.IsNullOrWhiteSpace(words) : IsWordless(words);
         if (_wordless) _dots = Enumerable.Range(0, DotCount).Select(_ => new SolidColorBrush(Colors.White)).ToArray();
     }
 
@@ -81,14 +85,25 @@ public sealed class Lyric : FrameworkElement
         {
             MaxTextWidth = Math.Max(width, 1),
             MaxLineCount = MaxLines,
-            Trimming = TextTrimming.CharacterEllipsis,
+            Trimming = _karaoke ? TextTrimming.None : TextTrimming.CharacterEllipsis,
             LineHeight = LineHeight,
         };
 
         int rows = Math.Clamp((int)Math.Round(_text.Height / LineHeight), 1, MaxLines);
         _rowWidths = new double[rows];
         _masks = new LinearGradientBrush[rows];
-        if (_text.BuildHighlightGeometry(new Point()) is { } boxes)
+        if (_karaoke && rows == 1) _rowWidths[0] = _text.Width;
+        else if (_karaoke && _text.BuildHighlightGeometry(new Point()) is { } layout)
+        {
+            // Intersect each visual line through its middle. Adjacent lines can share one outline.
+            for (int i = 0; i < rows; i++)
+            {
+                var strip = new RectangleGeometry(new Rect(0, (i + 0.5) * LineHeight, width, 1));
+                var bounds = Geometry.Combine(layout, strip, GeometryCombineMode.Intersect, null).Bounds;
+                _rowWidths[i] = bounds.IsEmpty ? _text.Width : bounds.Right;
+            }
+        }
+        else if (_text.BuildHighlightGeometry(new Point()) is { } boxes)
         {
             Rect bounds = boxes.Bounds;
             foreach (Point point in boxes.GetFlattenedPathGeometry().Figures.SelectMany(figure => figure.Points()))
@@ -102,7 +117,7 @@ public sealed class Lyric : FrameworkElement
             _masks[i] = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, EndPoint = new Point(Math.Max(width, 1), 0) };
             foreach (double offset in MaskOffsets) _masks[i].GradientStops.Add(new GradientStop(Colors.Black, offset));
         }
-        PrepareParting(face, width, rows);
+        if (!_karaoke) PrepareParting(face, width, rows);
         UpdateFill();
         return new Size(width, rows * LineHeight);
     }

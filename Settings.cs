@@ -62,6 +62,11 @@ static class Settings
     static bool _lyrics = ReadSwitch(nameof(Lyrics)), _lyricEffects = ReadSwitch(nameof(LyricEffects));
     static bool _network = ReadSwitch(nameof(Network)), _hideFullscreen = ReadSwitch(nameof(HideFullscreen));
     static bool _rim = ReadSwitch(nameof(Rim)), _appVolume = ReadSwitch(nameof(AppVolume));
+    static bool _autoHide = ReadSwitch(nameof(AutoHide), false);
+    static bool _gameMode = ReadSwitch(nameof(GameMode), false);
+    static bool _economy = ReadSwitch(nameof(Economy), false);
+    static bool _activities = ReadSwitch(nameof(Activities), false);
+    static string _monitor = Read(nameof(Monitor), "");
     static bool _weather = ReadSwitch(nameof(Weather));
     static bool _pointerLyric = ReadSwitch(nameof(PointerLyric), false);
     static bool _lyricParting = ReadSwitch(nameof(LyricParting));
@@ -78,6 +83,36 @@ static class Settings
     static int _scale = Math.Clamp(Read(nameof(Scale), DefaultScale), MinScale, MaxScale);
     static int _gap = Math.Clamp(Read(nameof(Gap), DefaultGap), 0, MaxGap);
     static int _accent = Read(nameof(Accent), 0);
+
+    public static bool AutoHide
+    {
+        get => _autoHide;
+        set => Write(nameof(AutoHide), _autoHide = value);
+    }
+
+    public static bool GameMode
+    {
+        get => _gameMode;
+        set => Write(nameof(GameMode), _gameMode = value);
+    }
+
+    public static bool Economy
+    {
+        get => _economy;
+        set => Write(nameof(Economy), _economy = value);
+    }
+
+    public static bool Activities
+    {
+        get => _activities;
+        set => Write(nameof(Activities), _activities = value);
+    }
+
+    public static string Monitor
+    {
+        get => _monitor;
+        set => Write(nameof(Monitor), _monitor = value, RegistryValueKind.String);
+    }
 
     public static bool Dots
     {

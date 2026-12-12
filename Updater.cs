@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
@@ -95,8 +94,7 @@ sealed class Updater
         try
         {
             await DownloadAsync();
-            ReplaceExe();
-            Process.Start(new ProcessStartInfo(ExePath, RestartedFlag) { UseShellExecute = false });
+            await ReplaceExeAsync(ExePath, () => ((App)App.Current).StartReplacementAsync(ExePath));
             return true;
         }
         catch (Exception ex)
@@ -143,16 +141,20 @@ sealed class Updater
             throw new InvalidDataException("The update does not match the hash GitHub gives for it.");
     }
 
-    static void ReplaceExe()
+    internal static async Task ReplaceExeAsync(string path, Func<Task> start)
     {
-        File.Move(ExePath, OldPath, true);
+        string backup = path + ".old";
+        File.Move(path, backup, true);
+        bool installed = false;
         try
         {
-            File.Move(DownloadPath, ExePath);
+            File.Move(path + ".new", path);
+            installed = true;
+            await start();
         }
         catch
         {
-            File.Move(OldPath, ExePath);
+            File.Move(backup, path, installed);
             throw;
         }
     }

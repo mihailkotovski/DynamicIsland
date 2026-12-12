@@ -32,6 +32,12 @@ public partial class MainWindow
 
     bool AdvanceSeek(double dt)
     {
+        if (_view == View.Karaoke && !_scrubbing)
+        {
+            if (IsConcealed || !_media.IsPlaying) return false;
+            KaraokePage.Fill(LyricTime);
+            return true;
+        }
         if (_view != View.MediaBig && !_scrubbing) return false;
 
         double now = _clock.Elapsed.TotalSeconds;

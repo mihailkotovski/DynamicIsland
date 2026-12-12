@@ -11,7 +11,7 @@ sealed partial class LyricsService
 
     sealed record Candidate(double Duration, double End, Line[] Lines);
 
-    delegate Task<Candidate[]> Source(string title, string artist);
+    delegate Task<Candidate[]> Source(string title, string artist, CancellationToken token);
 
     const string SearchUrl = "https://lrclib.net/api/search?";
     const string OwnAgent = "DynamicIsland/1.0";
@@ -27,8 +27,16 @@ sealed partial class LyricsService
     const int MaxMinutes = 24 * 60;
 
     static readonly Line[] None = [];
-    static readonly HttpClient Http = CreateClient();
-    static readonly Source[] Sources = [FromLrclib, FromDeezer, FromNetEase, FromQqMusic, FromKugou, FromPaxsenix];
+    static readonly HttpClient SharedClient = CreateClient();
+    readonly HttpClient _http;
+    readonly Source[] _sources;
+
+    public LyricsService(HttpClient? client = null)
+    {
+        _http = client ?? SharedClient;
+        _sources = [FromLrclib, FromDeezer, FromNetEase, FromQqMusic, FromKugou, FromPaxsenix];
+    }
+
     const string Rework = @"remix|rmx|sped\s*up|speed\s*up|slowed|reverb|nightcore|hardstyle|phonk|bootleg|mashup|ремикс";
 
     static readonly Regex Noise = new(
@@ -47,7 +55,10 @@ sealed partial class LyricsService
     double _stretchedFor;
     bool _reworked;
     string _trackKey = "";
-    int _requestVersion;
+    const int CacheSize = 24;
+    readonly Dictionary<string, Candidate[][]> _cache = [];
+    readonly Queue<string> _order = new();
+    CancellationTokenSource? _request;
 
     public event Action? Changed;
 
@@ -62,9 +73,24 @@ sealed partial class LyricsService
         _found = [];
         _stretchedFor = 0;
         _reworked = Reworked.IsMatch(title);
-        int version = ++_requestVersion;
-        IsPending = title.Length > 0;
-        if (IsPending) _ = LoadAsync(title, artist, sources, version);
+        Cancel();
+        if (title.Length == 0) return;
+        if (_cache.TryGetValue(key, out var cached))
+        {
+            _found = cached;
+            Changed?.Invoke();
+            return;
+        }
+        IsPending = true;
+        _request = new CancellationTokenSource();
+        _ = LoadAsync(title, artist, sources, _request);
+    }
+
+    public void Cancel()
+    {
+        _request?.Cancel();
+        _request = null;
+        IsPending = false;
     }
 
     public Line[] LinesFor(TimeSpan duration)
@@ -111,34 +137,41 @@ sealed partial class LyricsService
         return Array.ConvertAll(usual.Lines, line => new Line(line.Time * ratio, line.Text));
     }
 
-    async Task LoadAsync(string title, string artist, LyricSource sources, int version)
+    async Task LoadAsync(string title, string artist, LyricSource sources, CancellationTokenSource request)
     {
-        var found = new Candidate[Sources.Length][];
+        using var lifetime = request;
+        var found = new Candidate[_sources.Length][];
         Array.Fill(found, []);
-        await Task.WhenAll(Sources.Select((source, rank) =>
-            sources.HasFlag((LyricSource)(1 << rank)) ? LoadFromAsync(source, rank, title, artist, version, found) : Task.CompletedTask));
-        if (version != _requestVersion) return;
-
+        await Task.WhenAll(_sources.Select((source, rank) =>
+            sources.HasFlag((LyricSource)(1 << rank)) ? LoadFromAsync(source, rank, title, artist, request.Token, found) : Task.CompletedTask));
+        if (request.IsCancellationRequested) return;
+        _request = null;
+        if (found.Any(set => set.Length > 0))
+        {
+            if (_order.Count >= CacheSize) _cache.Remove(_order.Dequeue());
+            _cache[_trackKey] = found;
+            _order.Enqueue(_trackKey);
+        }
         IsPending = false;
         Changed?.Invoke();
     }
 
-    async Task LoadFromAsync(Source source, int rank, string title, string artist, int version, Candidate[][] found)
+    async Task LoadFromAsync(Source source, int rank, string title, string artist, CancellationToken token, Candidate[][] found)
     {
-        try { found[rank] = await Task.Run(() => source(title, artist)); }
+        try { found[rank] = await Task.Run(() => source(title, artist, token), token); }
         catch { }
-        if (version != _requestVersion || found[rank].Length == 0) return;
+        if (token.IsCancellationRequested || found[rank].Length == 0) return;
 
         _found = found;
         _stretchedFor = 0;
         Changed?.Invoke();
     }
 
-    static async Task<Candidate[]> FromLrclib(string title, string artist)
+    async Task<Candidate[]> FromLrclib(string title, string artist, CancellationToken token)
     {
         foreach (string query in Queries(title, artist))
         {
-            using JsonDocument? json = await AskAsync(SearchUrl + query);
+            using JsonDocument? json = await AskAsync(token, SearchUrl + query);
             if (json == null || json.RootElement.ValueKind != JsonValueKind.Array) continue;
 
             Candidate[] found = json.RootElement.EnumerateArray().Select(ToCandidate).OfType<Candidate>().ToArray();
@@ -162,12 +195,15 @@ sealed partial class LyricsService
         return new Candidate(duration, end, lines);
     }
 
-    static async Task<JsonDocument?> AskAsync(string url, string? site = null, string? pass = null, string? body = null)
+    async Task<JsonDocument?> AskAsync(CancellationToken token, string url, string? site = null, string? pass = null, string? body = null)
     {
         for (int attempt = 0; attempt < Attempts; attempt++)
         {
             try
             {
+                token.ThrowIfCancellationRequested();
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(15));
                 using var request = new HttpRequestMessage(body == null ? HttpMethod.Get : HttpMethod.Post, url);
                 if (body != null) request.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
                 if (pass != null) request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", pass);
@@ -180,16 +216,17 @@ sealed partial class LyricsService
                 {
                     request.Headers.UserAgent.ParseAdd(OwnAgent);
                 }
-                using HttpResponseMessage response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+                using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                 response.EnsureSuccessStatusCode();
-                using var stream = await response.Content.ReadAsStreamAsync();
-                return await JsonDocument.ParseAsync(stream);
+                using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
+                return await JsonDocument.ParseAsync(stream, cancellationToken: timeout.Token);
             }
             catch (HttpRequestException)
             {
-                if (attempt + 1 < Attempts) await Task.Delay(RetryDelayMs);
+                if (attempt + 1 < Attempts) await Task.Delay(RetryDelayMs, token);
             }
-            catch (Exception ex) when (ex is TaskCanceledException or JsonException)
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception ex) when (ex is OperationCanceledException or JsonException)
             {
                 return null;
             }
@@ -234,7 +271,7 @@ sealed partial class LyricsService
             {
                 if (!int.TryParse(stamp.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int minutes)
                     || !double.TryParse(stamp.Groups[2].Value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double rest)
-                    || minutes > MaxMinutes) continue;
+                    || rest >= 60 || minutes > MaxMinutes) continue;
                 lines.Add(new Line(TimeSpan.FromSeconds(minutes * 60 + rest), text));
             }
         }

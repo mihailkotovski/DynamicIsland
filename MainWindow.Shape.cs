@@ -56,7 +56,10 @@ public partial class MainWindow
         }
         if (dragging) TuneDragSprings(true);
         UpdateBubbleTargets(compact);
-        _offsetY.Target = (_hiddenByFullscreen || _sentAway) && !_ringing ? -(shape.Height + OffscreenMargin + Settings.Gap * 100.0 / Settings.Scale) : 0;
+        UpdateEdge();
+        UpdateTickRate();
+        SyncEq();
+        _offsetY.Target = IsConcealed ? -(shape.Height + OffscreenMargin + Settings.Gap * 100.0 / Settings.Scale) : 0;
         _scale.Target = dragging ? 1 : _pressed ? (compact ? PressedScale : PressedOpenScale) : _hovered && compact ? HoverScale : 1;
         _bubbleScale.Target = _bubblePressed ? PressedScale : _bubbleHovered ? HoverScale : 1;
         StartShapeLoop();
@@ -194,17 +197,17 @@ public partial class MainWindow
 
     void SyncGlass(bool animate)
     {
-        if (Settings.Glass)
+        if (Settings.Glass && !Settings.GameMode)
         {
             _glass.Show();
             Reshape();
         }
-        Body.Thin(Settings.Glass, animate ? GlassTime : TimeSpan.Zero, HideGlassOnceCovered);
+        Body.Thin(Settings.Glass && !Settings.GameMode, animate ? GlassTime : TimeSpan.Zero, HideGlassOnceCovered);
     }
 
     void HideGlassOnceCovered()
     {
-        if (Settings.Glass || !_glass.IsOn) return;
+        if ((Settings.Glass && !Settings.GameMode) || !_glass.IsOn) return;
         _glass.Hide();
         Reshape();
     }
@@ -218,7 +221,7 @@ public partial class MainWindow
     void ApplyMotionBlur()
     {
         double speed = Math.Sqrt(_width.Velocity * _width.Velocity + _height.Velocity * _height.Velocity);
-        double smear = _morphing && _grab == Grab.None ? Math.Min(speed / MotionBlurSpeed, MaxMotionBlur) : 0;
+        double smear = !Settings.GameMode && !Settings.Economy && _morphing && _grab == Grab.None ? Math.Min(speed / MotionBlurSpeed, MaxMotionBlur) : 0;
         _motionBlur.Radius = smear;
         Host.Effect = smear > MinMotionBlur ? _motionBlur : null;
     }

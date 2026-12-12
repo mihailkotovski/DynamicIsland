@@ -1,0 +1,408 @@
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using DynamicIsland;
+
+static class Program
+{
+    static int _passed;
+
+    static void Check(bool success, string scenario)
+    {
+        if (!success) throw new InvalidOperationException(scenario);
+        Console.WriteLine($"PASS  {scenario}");
+        _passed++;
+    }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        try
+        {
+            Run(args);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            return 1;
+        }
+    }
+
+    static void Run(string[] args)
+    {
+        Timers();
+        Displays();
+        if (args.Contains("--devices"))
+        {
+            using var audio = new AudioService();
+            var channels = audio.Channels();
+            int count = channels.Count;
+            var apps = channels.Where(c => c.ProcessId > 0).ToArray();
+            Console.WriteLine($"Loaded {apps.Count(c => MixerView.LoadIcon(c) != null)} of {apps.Length} audio app icons");
+            Console.WriteLine($"Detected {Native.Displays().Length} display(s), {count} channels, volume callback active = {audio.Listening}");
+            if (count > 0) Check(audio.Listening, "volume callback registered");
+        }
+        Files().GetAwaiter().GetResult();
+        Lyrics().GetAwaiter().GetResult();
+        Pages(args.Contains("--render"));
+        Console.WriteLine($"{_passed} passed");
+    }
+
+    sealed class Clock : TimeProvider
+    {
+        public long Seconds;
+        public override long TimestampFrequency => 1;
+        public override long GetTimestamp() => Seconds;
+    }
+
+    static void Timers()
+    {
+        var clock = new Clock();
+        var timer = new Countdown(clock);
+        timer.Start(TimeSpan.FromSeconds(10));
+        clock.Seconds = 4;
+        timer.Toggle();
+        clock.Seconds = 40;
+        Check(timer.Remaining.TotalSeconds == 6 && !timer.IsRunning, "pause retains remaining time");
+        timer.Toggle();
+        clock.Seconds = 47;
+        Check(timer.Remaining == TimeSpan.Zero, "resume and expire");
+        Check(!MainWindow.CanInterrupt(true, false, false, false), "volume cannot interrupt alarm");
+        Check(!MainWindow.CanInterrupt(true, false, true, false), "forced notification cannot interrupt alarm");
+        Check(MainWindow.CanInterrupt(true, true, true, true), "alarm in game mode");
+        Check(!MainWindow.CanInterrupt(false, true, false, false), "game mode suppresses toasts");
+    }
+
+    static void Displays()
+    {
+        var primary = new Native.Display(1, "main", new(0, 0, 1920, 1080), true);
+        var left = new Native.Display(2, "left", new(-2560, -180, 2560, 1440), false);
+        Native.Display[] both = [left, primary];
+        Check(MainWindow.ChooseDisplay(both, "", 2, null) == primary, "primary by default");
+        Check(MainWindow.ChooseDisplay(both, "left", 1, null) == left, "pinned screen");
+        Check(MainWindow.ChooseDisplay([primary], "left", 1, 2) == primary, "disconnected screen fallback");
+        Check(MainWindow.ChooseDisplay(both, ModesView.Follow, 2, 1) == left, "follow active monitor");
+        Check(MainWindow.ChooseDisplay(both, ModesView.Follow, 0, 2) == left, "keep monitor while interacting");
+    }
+
+    static async Task Files()
+    {
+        string folder = Directory.CreateTempSubdirectory("island-tests-").FullName;
+        string path = Path.Combine(folder, "test.bin");
+        try
+        {
+            File.WriteAllText(path, "old");
+            File.WriteAllText(path + ".new", "new");
+            try { await Updater.ReplaceExeAsync(path, async () => { await Task.Yield(); throw new InvalidOperationException(); }); }
+            catch (InvalidOperationException) { }
+            Check(File.ReadAllText(path) == "old", "launch failure restores original");
+            try { await Updater.ReplaceExeAsync(path, () => Task.CompletedTask); }
+            catch (IOException) { }
+            Check(File.ReadAllText(path) == "old", "missing update restores original");
+            File.WriteAllText(path + ".new", "new");
+            await Updater.ReplaceExeAsync(path, () => Task.CompletedTask);
+            Check(File.ReadAllText(path) == "new" && File.ReadAllText(path + ".old") == "old", "successful swap retains backup");
+            File.WriteAllText(path + ".part", "data");
+            var service = new ActivityService();
+            var now = DateTime.UtcNow;
+            Check(service.Downloads(folder, now).Single().Percent == null, "unknown total stays unknown");
+            Check(!service.Downloads(folder, now.AddMinutes(2)).Any(), "ignore stale partial files");
+            File.AppendAllText(path + ".part", "more data");
+            Check(service.Downloads(folder, now.AddMinutes(3)).Any(), "track long downloads by size");
+        }
+        finally
+        {
+            foreach (string suffix in new[] { "", ".old", ".new", ".part" }) File.Delete(path + suffix);
+            Directory.Delete(folder);
+        }
+
+        Check(ActivityService.FromCaption("explorer", "Выполнено 37%")?.Percent == 37, "Explorer progress");
+        Check(ActivityService.FromCaption("7zG", "82 % Extract")?.Percent == 82, "archive progress");
+        Check(ActivityService.FromCaption("unknown", "50%") == null, "ignore unrelated windows");
+    }
+
+    sealed class FakeLyrics : HttpMessageHandler
+    {
+        public int Count;
+        public readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource Cancelled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            if (Interlocked.Increment(ref Count) == 1)
+            {
+                Started.SetResult();
+                using var callback = token.Register(() => Cancelled.TrySetResult());
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            return new(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""[{"duration":100,"syncedLyrics":"[00:02.00]two\n[00:00.00]one"}]""")
+            };
+        }
+    }
+
+    static async Task Lyrics()
+    {
+        var fake = new FakeLyrics();
+        using var http = new HttpClient(fake);
+        var lyrics = new LyricsService(http);
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lyrics.Changed += () => { if (!lyrics.IsPending) done.TrySetResult(); };
+        var wait = TimeSpan.FromSeconds(5);
+        lyrics.Track("old", "artist", LyricSource.Lrclib);
+        await fake.Started.Task.WaitAsync(wait);
+        lyrics.Track("new", "artist", LyricSource.Lrclib);
+        await fake.Cancelled.Task.WaitAsync(wait);
+        await done.Task.WaitAsync(wait);
+        var duration = TimeSpan.FromSeconds(100);
+        Check(lyrics.LinesFor(duration)[0].Text == "one", "cancel previous track and sort timestamps");
+        lyrics.Track("", "", LyricSource.Lrclib);
+        Check(lyrics.LinesFor(duration).Length == 0, "disable lyrics");
+        lyrics.Track("new", "artist", LyricSource.Lrclib);
+        Check(!lyrics.IsPending && fake.Count == 2 && lyrics.LinesFor(duration).Length == 2, "cached lyrics avoid HTTP");
+    }
+
+    static IEnumerable<T> Descendants<T>(DependencyObject item) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(item); i++)
+        {
+            var child = VisualTreeHelper.GetChild(item, i);
+            if (child is T found) yield return found;
+            foreach (var nested in Descendants<T>(child)) yield return nested;
+        }
+    }
+
+    static void WrappedLyrics(KaraokeView page)
+    {
+        var line = (Lyric)((Button)page.Rows.Children[0]).Content;
+        page.RefreshEdges();
+        Check(line.ActualHeight == 48, "long phrase wraps onto two lines");
+        Point origin = line.TranslatePoint(new Point(), page);
+
+        int Brightest(int row)
+        {
+            var image = new RenderTargetBitmap((int)page.Width, (int)page.Height, 96, 96, PixelFormats.Pbgra32);
+            image.Render(page);
+            var box = new Int32Rect((int)origin.X, (int)origin.Y + 24 * row, (int)line.ActualWidth, 24);
+            byte[] pixels = new byte[box.Width * box.Height * 4];
+            image.CopyPixels(box, pixels, box.Width * 4, 0);
+            return pixels.Max();
+        }
+
+        int first = Brightest(0), second = Brightest(1);
+        Check(first > 235 && second is > 100 and < 185,
+            $"first row lights up while second row stays dim ({first}, {second})");
+        page.Fill(TimeSpan.FromSeconds(2.5));
+        Check(Brightest(1) > 235, "second row lights up later");
+        page.Fill(TimeSpan.FromSeconds(1));
+        Check(Brightest(1) < 185, "seeking back resets second row");
+    }
+
+    static void KaraokeEdges(KaraokeView page, LyricsService.Line[] lines, bool render)
+    {
+        Button Row(int index) => (Button)page.Rows.Children[index];
+        double Top(int index) => Row(index).TranslatePoint(new Point(), page.Scroll).Y;
+        void Go(int index)
+        {
+            page.Update("Караоке", true, false, TimeSpan.FromSeconds(45), lines[index].Time, index, lines);
+            page.FollowCurrent(wave: true);
+        }
+        void Settle()
+        {
+            for (int i = 0; i < 180; i++) if (!page.Step(1.0 / 60)) return;
+            throw new InvalidOperationException("lyrics did not settle");
+        }
+
+        void Hover(int index, bool top, bool clipped)
+        {
+            page.Rows.Highlight(Row(index));
+            for (int i = 0; i < 120 && page.Rows.Advance(1.0 / 60); i++) { }
+            var image = new RenderTargetBitmap((int)page.Width, (int)page.Height, 96, 96, PixelFormats.Pbgra32);
+            image.Render(page);
+            int Alpha(int inset)
+            {
+                var p = page.Scroll.TranslatePoint(new Point(320, top ? inset : page.Scroll.ActualHeight - inset - 1), page);
+                var pixel = new byte[4];
+                image.CopyPixels(new Int32Rect((int)p.X, (int)p.Y, 1, 1), pixel, 4, 0);
+                return pixel[3];
+            }
+            int edge = Alpha(0), mid = Alpha(10), inner = Alpha(20);
+            string side = top ? "top" : "bottom";
+            if (render && clipped) RenderPage(page, top ? "KaraokeHoverTop" : "KaraokeHoverBottom");
+            Check(clipped ? edge < 3 && edge < mid && mid < inner : edge >= 28 && Math.Abs(inner - edge) <= 1,
+                $"{side} hover {(clipped ? "fades when clipped" : "stays solid at song boundary")} ({edge}, {mid}, {inner})");
+            page.Rows.Highlight(null);
+            for (int i = 0; i < 120 && page.Rows.Advance(1.0 / 60); i++) { }
+        }
+
+        page.FollowCurrent();
+        Check(Math.Abs(Top(0)) < 1, "first line starts at top");
+        Hover(0, top: true, clipped: false);
+        Go(5);
+        Settle();
+        var before = Top(5);
+        double next = Top(6);
+        Go(6);
+        page.Step(0.03);
+        Check(Top(5) < before && Math.Abs(Top(6) - next) < 0.01, "previous line leads the wave");
+        page.Step(0.04);
+        Check(Top(6) < next, "current line follows after the stagger");
+        Settle();
+        Check(Math.Abs(Top(6) + Row(6).ActualHeight / 2 - page.Scroll.ActualHeight / 2) < 1, "current line settles at center");
+        if (render) RenderPage(page, "KaraokeMiddle");
+        page.ScrollBy(Top(4) + Row(4).ActualHeight - 26);
+        Settle();
+        Hover(4, top: true, clipped: true);
+        page.ScrollBy(Top(11) + 26 - page.Scroll.ActualHeight);
+        Settle();
+        Hover(11, top: false, clipped: true);
+        page.FollowCurrent();
+        Settle();
+        Go(5);
+        before = Top(6);
+        next = Top(5);
+        page.Step(0.03);
+        Check(Top(6) > before && Math.Abs(Top(5) - next) < 0.01, "wave reverses on backward seek");
+        Settle();
+        Go(6);
+        page.Step(0.05);
+        Go(7);
+        page.Step(0.04);
+        Go(6);
+        Settle();
+        Check(Math.Abs(Top(6) + Row(6).ActualHeight / 2 - page.Scroll.ActualHeight / 2) < 1, "fast line changes settle correctly");
+        Go(7);
+        page.Step(0.03);
+        page.ScrollBy(-90);
+        Settle();
+        Check(Math.Abs(Top(7) + Row(7).ActualHeight / 2 - page.Scroll.ActualHeight / 2 - 90) < 1, "wheel overrides a moving wave");
+        page.FollowCurrent();
+        Settle();
+        Check(Math.Abs(Top(7) + Row(7).ActualHeight / 2 - page.Scroll.ActualHeight / 2) < 1, "resume following after manual scroll");
+        int last = lines.Length - 1;
+        page.ScrollBy(90);
+        Settle();
+        before = Top(last);
+        Row(last).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Go(last);
+        Check(Math.Abs(Top(last) - before) < 0.01, "clicking the last lyric does not jump");
+        page.Step(0.08);
+        Check(Top(last) < before && Top(last) + Row(last).ActualHeight > page.Scroll.ActualHeight,
+            "last lyric scrolls through an intermediate position");
+        Settle();
+        double bottom = Top(last) + Row(last).ActualHeight;
+        Check(Math.Abs(bottom - page.Scroll.ActualHeight) < 1, "last line ends at bottom");
+        Hover(last, top: false, clipped: false);
+        if (render) RenderPage(page, "KaraokeEnd");
+        before = Top(0);
+        Go(0);
+        page.Step(0.05);
+        Check(Top(0) > before && Top(0) < 0, "backward seek also animates");
+        Settle();
+        Check(Math.Abs(Top(0)) < 1, "backward seek ends at the first line");
+    }
+
+    static void RenderPage(FrameworkElement view, string name)
+    {
+        var image = new RenderTargetBitmap((int)view.Width, (int)view.Height, 96, 96, PixelFormats.Pbgra32);
+        var background = new DrawingVisual();
+        using (var dc = background.RenderOpen())
+            dc.DrawRectangle(Brushes.Black, null, new Rect(view.RenderSize));
+        image.Render(background);
+        image.Render(view);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using var stream = File.Create(Path.Combine(AppContext.BaseDirectory, name + ".png"));
+        encoder.Save(stream);
+    }
+
+    static void ModeAnimation(ModesView page)
+    {
+        var toggle = page.AutoHideSwitch;
+        toggle.Set(!Settings.AutoHide, false);
+        double before = toggle.ThumbPosition;
+        page.Refresh(true);
+        page.RefreshMonitor();
+        Check(before == toggle.ThumbPosition, "monitor refresh preserves toggle starting position");
+        page.Refresh(false);
+        Check(before != toggle.ThumbPosition, "toggle has distinct end position");
+    }
+
+    static void Pages(bool render)
+    {
+        var app = new Application();
+        var window = new MainWindow();
+        window.ModesPage.Refresh(false);
+        List<AudioService.Channel> channels = [new(null, "Общая громкость", 100, false),
+            new(0, "Системные звуки", 100, false), new((uint)Environment.ProcessId, "DynamicIsland", 100, false),
+            new(1, "Discord", 80, false), new(2, "Firefox", 100, true), new(3, "Music", 48, false)];
+        window.MixerPage.ShowChannels(channels);
+        window.ActivitiesPage.Refresh([new("Файлы", "Выполнено 42%", "42%", 42), new("Загрузка", "Demo.zip", "126 МБ", null)]);
+        var lines = Enumerable.Range(0, 15).Select(i => new LyricsService.Line(TimeSpan.FromSeconds(i * 3), "Строка для проверки " + i)).ToArray();
+        lines[0] = new(TimeSpan.Zero, "Swag, всё горит в пепле Blackberry slims'ов");
+        window.KaraokePage.Update("Караоке", true, false, TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(1), 0, lines);
+        Check(MainWindow.LineAt(lines, TimeSpan.FromSeconds(6)) == 2, "exact karaoke timestamp");
+        Check(MainWindow.LineAt(lines, TimeSpan.FromSeconds(-1)) == -1, "before first lyric");
+        TimeSpan? sought = null;
+        window.KaraokePage.Seek += at => sought = at;
+        ((Button)window.KaraokePage.Rows.Children[4]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(sought == TimeSpan.FromSeconds(12), "line click seeks to its timestamp");
+        foreach (FrameworkElement view in new FrameworkElement[] { window.ModesPage, window.KaraokePage, window.MixerPage,
+            window.ActivitiesPage, window.MenuView, window.SettingsView })
+        {
+            view.Visibility = Visibility.Visible;
+            view.Opacity = 1;
+            var size = new Size(view.Width, view.Height);
+            view.Measure(size);
+            view.Arrange(new Rect(size));
+            view.UpdateLayout();
+            Check(view.ActualWidth == view.Width && view.ActualHeight == view.Height, view.Name + " layout");
+            if (view == window.KaraokePage) WrappedLyrics(window.KaraokePage);
+            if (view == window.ModesPage) ModeAnimation(window.ModesPage);
+            if (view == window.MixerPage)
+            {
+                var sliders = Descendants<Scrubber>(view).ToArray();
+                Check(sliders.Select(slider => slider.ThumbPosition).SequenceEqual(channels.Select(c => c.Percent / 100d)), "mixer sliders reflect levels");
+                var buttons = Descendants<Button>(view).Where(b => b.ToolTip != null).ToArray();
+                Check(buttons.Select(b => b.Content).SequenceEqual(new object[] { Glyph.Loud, Glyph.Windows, Glyph.Rim, "D", "F", "M" }),
+                    "mixer distinguishes master, system, island and apps without icons");
+                var plates = Descendants<Border>(view).Where(b => b.Name == "Hover").ToArray();
+                Check(plates.Length == channels.Count && plates.All(b => b.Opacity == 0), "mixer has no permanent highlight");
+                channels[3] = channels[3] with { Percent = 62 };
+                window.MixerPage.ShowChannels(channels);
+                Check(sliders[3].ThumbPosition == .62 && sliders.SequenceEqual(Descendants<Scrubber>(view)), "volume refresh preserves mixer controls");
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                var icon = MixerView.LoadIcon(new((uint)process.Id, process.ProcessName, 100, false));
+                Check(icon is { IsFrozen: true }, "Windows executable icon is available across threads");
+                buttons[5].SetCurrentValue(ContentControl.ContentProperty, icon);
+                view.UpdateLayout();
+                Check(Descendants<Image>(buttons[5]).Any(image => image.Source == icon), "mixer renders shell images");
+            }
+            if (render) RenderPage(view, view.Name);
+            if (view == window.KaraokePage) KaraokeEdges(window.KaraokePage, lines, render);
+            view.Visibility = Visibility.Collapsed;
+        }
+        static void Click(FrameworkElement page, string label)
+        {
+            var button = Descendants<Button>(page).Single(b => b.Content is Grid grid &&
+                grid.Children.OfType<TextBlock>().Any(text => text.Text == label));
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        Click(window.MenuView, "Текущие операции");
+        Check(window.ActivitiesPage.Visibility == Visibility.Visible, "open activities via menu");
+        Click(window.SettingsView, "Экран и режимы");
+        Check(window.ModesPage.Visibility == Visibility.Visible, "open modes via settings");
+        var list = (RowList)window.ModesPage.Content;
+        ((Button)list.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Click(window.SettingsView, "Экран и режимы");
+        Check(list.Children.Cast<UIElement>().All(row => row.RenderTransform is TranslateTransform { HasAnimatedProperties: true }),
+            "mode rows slide individually from settings");
+        app.Shutdown();
+    }
+}

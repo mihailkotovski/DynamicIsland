@@ -43,15 +43,18 @@ public sealed class RowList : StackPanel
         dc.DrawGeometry(_fill, null, _shape);
     }
 
+    internal bool FollowRowMotion { get; set; }
+
     public void FollowPointer()
     {
         Mouse.Synchronize();
         UpdateHighlight();
     }
 
-    void UpdateHighlight()
+    void UpdateHighlight() => Highlight(InternalChildren.OfType<ButtonBase>().FirstOrDefault(button => button.IsMouseOver));
+
+    internal void Highlight(ButtonBase? row)
     {
-        ButtonBase? row = InternalChildren.OfType<ButtonBase>().FirstOrDefault(button => button.IsMouseOver);
         if (row != null) MoveTo(row);
 
         bool lit = row != null, pressed = row is { IsPressed: true };
@@ -66,6 +69,7 @@ public sealed class RowList : StackPanel
 
     void MoveTo(ButtonBase row)
     {
+        if (FollowRowMotion) _shape.Transform = row.RenderTransform;
         double top = VisualTreeHelper.GetOffset(row).Y, bottom = top + row.RenderSize.Height;
         if (_shown.Value < HiddenBelow)
         {
@@ -93,7 +97,7 @@ public sealed class RowList : StackPanel
         ApplyHighlight();
     }
 
-    bool Advance(double dt)
+    internal bool Advance(double dt)
     {
         bool moving = _top.Advance(dt);
         moving |= _bottom.Advance(dt);

@@ -1,0 +1,78 @@
+<UserControl x:Class="DynamicIsland.MixerView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:DynamicIsland" Foreground="White">
+    <UserControl.Resources>
+        <DataTemplate DataType="{x:Type local:Glyph}">
+            <local:Icon Width="19" Height="19" Kind="{Binding}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type ImageSource}">
+            <Image Source="{Binding}" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </DataTemplate>
+        <DataTemplate x:Key="Channel">
+            <Grid x:Name="ChannelRow" Height="42" Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40"/>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="148"/>
+                    <ColumnDefinition Width="54"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="Hover" Grid.ColumnSpan="4" Background="#1EFFFFFF" CornerRadius="14" Opacity="0"/>
+                <Button Style="{DynamicResource PlainButton}" Margin="4,0,0,0" Click="Mute_Click"
+                        ToolTip="Включить или выключить звук" Foreground="{Binding Tint}" Content="{Binding Badge}"
+                        FontSize="14" FontWeight="SemiBold"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                <Button Grid.Column="2" Style="{DynamicResource RowButton}">
+                    <local:Scrubber Height="24" Maximum="100" Level="{Binding Channel.Percent}" Changed="Slider_Changed"/>
+                </Button>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="0,0,10,0"
+                            VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <local:Icon x:Name="Muted" Kind="Mute" Width="13" Height="13" Fill="{Binding Tint}"
+                                Margin="0,0,2,0" Visibility="Collapsed"/>
+                    <TextBlock Text="{Binding Label}" Foreground="{Binding Tint}" FontSize="12"/>
+                </StackPanel>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Channel.Muted}" Value="True">
+                    <Setter TargetName="Muted" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Channel.ProcessId}" Value="{x:Null}">
+                    <Setter TargetName="Muted" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <Trigger SourceName="ChannelRow" Property="IsMouseOver" Value="True">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.10"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid Margin="10,8,10,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="34"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+        <local:RowList>
+            <Button Style="{DynamicResource BackButton}" Content="МИКШЕР ЗВУКА" Click="Back_Click"/>
+        </local:RowList>
+        <ContentControl Grid.Row="1" x:Name="Master" ContentTemplate="{StaticResource Channel}" HorizontalContentAlignment="Stretch"/>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <ItemsControl x:Name="Apps" ItemTemplate="{StaticResource Channel}"/>
+        </ScrollViewer>
+        <TextBlock Grid.Row="2" x:Name="Hint" VerticalAlignment="Center" HorizontalAlignment="Center"
+                   Foreground="{DynamicResource Dim}" FontSize="13"/>
+    </Grid>
+</UserControl>

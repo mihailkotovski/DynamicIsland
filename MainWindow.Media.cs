@@ -42,7 +42,7 @@ public partial class MainWindow
 
     Color AccentColor => Settings.Accent ?? _media.Accent;
 
-    bool IsEqVisible => MediaSpots.ContainsKey(_view);
+    bool IsEqVisible => MediaSpots.ContainsKey(_view) && !IsConcealed && !Settings.GameMode && !ShowingActivityRing;
 
     void OnMediaChanged()
     {
@@ -148,23 +148,26 @@ public partial class MainWindow
     void SyncBackdrop()
     {
         Backdrop backdrop = Settings.Backdrop;
-        Glow.SetVisible(backdrop == Backdrop.Glow);
-        PlayerMatrix.SetVisible(backdrop.HasFlag(Backdrop.Matrix));
-        PlayerStars.SetVisible(backdrop.HasFlag(Backdrop.Stars));
+        Glow.SetVisible(!Settings.GameMode && backdrop == Backdrop.Glow);
+        PlayerMatrix.SetVisible(!Settings.GameMode && backdrop.HasFlag(Backdrop.Matrix));
+        PlayerStars.SetVisible(!Settings.GameMode && backdrop.HasFlag(Backdrop.Stars));
         PlayerStars.AboveMatrix = backdrop.HasFlag(Backdrop.Matrix);
     }
 
     void SyncEq()
     {
-        _spectrum.Active = IsEqVisible && _media.IsPlaying;
-        if (IsEqVisible) _eqLoop.Start();
+        _spectrum.Active = IsEqVisible && _media.IsPlaying && !Settings.Economy;
+        Eq.SetVisible(!Settings.GameMode && !ShowingActivityRing);
+        ActivityHit.SetVisible(ShowingActivityRing);
+        if (IsEqVisible && _media.IsPlaying) _eqLoop.Start();
+        else if (!IsEqVisible) _eqLoop.Stop();
     }
 
     bool AdvanceEq(double dt)
     {
         double now = _clock.Elapsed.TotalSeconds;
         bool playing = _media.IsPlaying;
-        float[]? bands = _spectrum.Read(_bands) ? _bands : null;
+        float[]? bands = !Settings.Economy && _spectrum.Read(_bands) ? _bands : null;
         double level = 0;
         if (bands == null)
         {
@@ -173,7 +176,8 @@ public partial class MainWindow
         }
 
         bool moving = Eq.Tick(bands, level, playing, now, dt);
-        moving |= Settings.Backdrop == Backdrop.Glow ? Glow.Tick(Eq, now, dt) : AdvanceBackdrop(bands, playing, now, dt);
+        if (_view == View.MediaBig)
+            moving |= Settings.Backdrop == Backdrop.Glow ? Glow.Tick(Eq, now, dt) : AdvanceBackdrop(bands, playing, now, dt);
         return IsEqVisible && (playing || moving);
     }
 
@@ -220,6 +224,8 @@ public partial class MainWindow
         Eq.Open = _barsOpen.Value;
         EqMove.X = pill.Right - _barsRight.Value - eqW;
         EqMove.Y = _barsCenterY.Value - eqH / 2;
+        ActivityMove.X = EqMove.X - 4;
+        ActivityMove.Y = _barsCenterY.Value - 14;
     }
 
     void Play_Click(object sender, RoutedEventArgs e) => _media.TogglePlay();

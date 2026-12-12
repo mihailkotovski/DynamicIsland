@@ -126,7 +126,9 @@ public partial class MainWindow
             EndTransient();
             return;
         }
-        if (_ringing || _panel != Panel.None) SelectPanel(Panel.None);
+        if (_view == View.Volume && !_ringing) SelectPanel(Panel.Mixer);
+        else if (_view == View.Activity && !_ringing) SelectPanel(Panel.Activities);
+        else if (_ringing || _panel != Panel.None) SelectPanel(Panel.None);
         else SelectPanel(IsMediaActive ? Panel.Player : _obs.Recording ? Panel.Record : _countdown.IsActive ? Panel.Timer : Panel.Player);
         UpdateView();
     }
@@ -197,6 +199,7 @@ public partial class MainWindow
         int step = up ? 1 : -1;
         e.Handled = true;
         if (Native.IsCtrlDown) SwitchSource(-step);
+        else if (_view is View.Mixer or View.Activities or View.Karaoke) return;
         else if (_view == View.TimerSet) SetMinutes(_setupMinutes + step);
         else if (_view == View.Look && SizeRow.IsMouseOver) SetScale(Settings.Scale + step * ScaleStep);
         else if (_view == View.Look && GapRow.IsMouseOver) SetGap(Settings.Gap + step * GapStep);

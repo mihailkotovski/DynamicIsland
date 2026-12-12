@@ -1,0 +1,47 @@
+<UserControl x:Class="DynamicIsland.ModesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:DynamicIsland" Foreground="White">
+    <local:RowList Margin="10,8,10,10">
+        <Button Style="{DynamicResource BackButton}" Content="ЭКРАН И РЕЖИМЫ" Click="Back_Click"/>
+        <Button Style="{DynamicResource RowButton}" Click="Monitor_Click" ToolTip="Нажмите для смены экрана">
+            <Grid>
+                <local:Icon Style="{DynamicResource RowIcon}" Kind="Windows"/>
+                <TextBlock Style="{DynamicResource RowLabel}" Text="Монитор"/>
+                <TextBlock x:Name="DisplayName" Foreground="{DynamicResource Dim}" HorizontalAlignment="Right"
+                           VerticalAlignment="Center" Margin="0,0,20,0"/>
+                <local:Icon Style="{DynamicResource RowChevron}"/>
+            </Grid>
+        </Button>
+        <Button Style="{DynamicResource RowButton}" Click="Toggle_Click" Tag="AutoHide" ToolTip="Наведите на центр верхнего края, чтобы вернуть остров">
+            <Grid>
+                <local:Icon Style="{DynamicResource RowIcon}" Kind="Gap"/>
+                <TextBlock Style="{DynamicResource RowLabel}" Text="Скрывать за краем"/>
+                <local:Toggle x:Name="AutoHideSwitch" Style="{DynamicResource RowSwitch}"/>
+            </Grid>
+        </Button>
+        <Button Style="{DynamicResource RowButton}" Click="Toggle_Click" Tag="GameMode" ToolTip="Приглушает эффекты и скрывает уведомления, кроме таймера и ответов на ваши действия">
+            <Grid>
+                <local:Icon Style="{DynamicResource RowIcon}" Kind="Moon"/>
+                <TextBlock Style="{DynamicResource RowLabel}" Text="Игровой режим"/>
+                <local:Toggle x:Name="GameModeSwitch" Style="{DynamicResource RowSwitch}"/>
+            </Grid>
+        </Button>
+        <Button Style="{DynamicResource RowButton}" Click="Toggle_Click" Tag="Economy" ToolTip="До 30 кадров в секунду, без захвата спектра">
+            <Grid>
+                <local:Icon Style="{DynamicResource RowIcon}" Kind="Battery"/>
+                <TextBlock Style="{DynamicResource RowLabel}" Text="Энергосбережение"/>
+                <local:Toggle x:Name="EconomySwitch" Style="{DynamicResource RowSwitch}"/>
+            </Grid>
+        </Button>
+        <Button Style="{DynamicResource RowButton}" Click="Toggle_Click" Tag="Activities" ToolTip="Показывать прогресс операций и загрузок">
+            <Grid>
+                <local:Icon Style="{DynamicResource RowIcon}" Kind="Bars"/>
+                <TextBlock Style="{DynamicResource RowLabel}" Text="Текущие операции"/>
+                <local:Toggle x:Name="ActivitiesSwitch" Style="{DynamicResource RowSwitch}"/>
+            </Grid>
+        </Button>
+        <TextBlock Margin="12,6,12,0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Dim}"
+                   Text="Для возврата наведите курсор на центр верхнего края. Игровой режим оставляет звонок таймера."/>
+    </local:RowList>
+</UserControl>

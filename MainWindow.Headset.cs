@@ -21,7 +21,7 @@ public partial class MainWindow
 
     void ShowHeadset(string name, Gadget.Model model, int level, bool low)
     {
-        if (_ringing) return;
+        if (_ringing || Settings.GameMode) return;
 
         Brush tint = low ? _red : Brushes.White;
         HeadsetLabel.Text = name;

@@ -1,0 +1,40 @@
+<UserControl x:Class="DynamicIsland.ActivitiesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:DynamicIsland" Foreground="White">
+    <Grid Margin="10,8,10,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="74"/>
+            <RowDefinition/>
+        </Grid.RowDefinitions>
+        <local:RowList>
+            <Button Content="ТЕКУЩИЕ ОПЕРАЦИИ" Style="{DynamicResource BackButton}" Click="Back_Click"/>
+            <Button Style="{DynamicResource RowButton}" Click="Enable_Click">
+                <Grid>
+                    <local:Icon Style="{DynamicResource RowIcon}" Kind="Bars"/>
+                    <TextBlock Style="{DynamicResource RowLabel}" Text="Показывать прогресс"/>
+                    <local:Toggle x:Name="EnabledSwitch" Style="{DynamicResource RowSwitch}"/>
+                </Grid>
+            </Button>
+        </local:RowList>
+        <TextBlock x:Name="Hint" Grid.Row="1" Margin="12,0" TextWrapping="Wrap" FontSize="13"
+                   VerticalAlignment="Center" Foreground="{DynamicResource Dim}"/>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="Tasks">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="54" Margin="12,0">
+                            <StackPanel Margin="0,0,90,0" VerticalAlignment="Center">
+                                <TextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding Title}"/>
+                                <TextBlock FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource Dim}" Text="{Binding Detail}"/>
+                            </StackPanel>
+                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="14"
+                                       Foreground="{DynamicResource Green}" Text="{Binding Value}"/>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

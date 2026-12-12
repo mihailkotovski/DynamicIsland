@@ -1,8 +1,9 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace DynamicIsland;
 
-sealed class AudioService
+sealed class AudioService : IDisposable
 {
     const uint HeadphonesFormFactor = 3, HeadsetFormFactor = 5;
     const int SessionExpired = 2;
@@ -16,6 +17,15 @@ sealed class AudioService
     static readonly PropertyKey ContainerId = new(new("8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c"), 2);
 
     public readonly record struct Output(string Kind, string Name, bool Headphones, Guid Container);
+
+    readonly VolumeCallback _callback = new();
+    bool _registered;
+    internal bool Listening => _registered;
+    public event Action? VolumeChanged
+    {
+        add => _callback.Changed += value;
+        remove => _callback.Changed -= value;
+    }
 
     IAudioEndpointVolume? _volume;
     IAudioMeterInformation? _meter;
@@ -87,6 +97,66 @@ sealed class AudioService
         return found;
     }
 
+    internal sealed record Channel(uint? ProcessId, string Name, int Percent, bool Muted);
+
+    public List<Channel> Channels()
+    {
+        var channels = new List<Channel>();
+        if (TryGetVolume(out float level, out bool muted))
+            channels.Add(new(null, "Общая громкость", (int)Math.Round(level * 100), muted));
+
+        var seen = new HashSet<uint>();
+        VisitChannels((id, volume) =>
+        {
+            if (seen.Contains(id) || volume.GetMasterVolume(out float value) != 0 || volume.GetMute(out bool mute) != 0) return;
+            seen.Add(id);
+            string name = "Системные звуки";
+            if (id != 0)
+            {
+                try
+                {
+                    using var process = Process.GetProcessById((int)id);
+                    name = process.ProcessName;
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    return;
+                }
+            }
+            channels.Add(new(id, name, (int)Math.Round(value * 100), mute));
+        });
+        return channels.OrderBy(c => c.ProcessId.HasValue).ThenBy(c => c.Name).ThenBy(c => c.ProcessId).ToList();
+    }
+
+    public void SetChannel(uint? process, int? percent, bool muted)
+    {
+        Guid context = Guid.Empty;
+        if (process == null)
+        {
+            if (percent is int master) _volume?.SetMasterVolumeLevelScalar(master / 100f, ref context);
+            _volume?.SetMute(muted, ref context);
+            return;
+        }
+        VisitChannels((id, volume) =>
+        {
+            if (id != process) return;
+            if (percent is int value) volume.SetMasterVolume(value / 100f, ref context);
+            volume.SetMute(muted, ref context);
+        });
+    }
+
+    static void VisitChannels(Action<uint, ISimpleAudioVolume> visit)
+    {
+        try
+        {
+            foreach (object session in Sessions())
+                if (session is IAudioSessionControl2 control && session is ISimpleAudioVolume volume
+                    && control.GetState(out int state) == 0 && state != SessionExpired && control.GetProcessId(out uint id) >= 0)
+                    visit(id, volume);
+        }
+        catch (COMException ex) { App.Log(ex); }
+    }
+
     static IEnumerable<object> Sessions()
     {
         IAudioSessionManager2? mixer = Mixer();
@@ -150,6 +220,7 @@ sealed class AudioService
                 {
                     ReleaseDevice();
                     _volume = device.Activate<IAudioEndpointVolume>();
+                    if (_volume != null) _registered = _volume.RegisterControlChangeNotify(_callback) == 0;
                     _meter = device.Activate<IAudioMeterInformation>();
                     Device = Describe(device);
                     if (_initialized && id != _deviceId) _switchedTo = Device;
@@ -186,8 +257,12 @@ sealed class AudioService
         }
     }
 
+    public void Dispose() => ReleaseDevice();
+
     void ReleaseDevice()
     {
+        if (_registered) _volume?.UnregisterControlChangeNotify(_callback);
+        _registered = false;
         if (_volume != null) Marshal.ReleaseComObject(_volume);
         if (_meter != null) Marshal.ReleaseComObject(_meter);
         _volume = null;
