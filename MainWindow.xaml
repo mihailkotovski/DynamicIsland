@@ -393,26 +393,40 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid x:Name="TimerSetView" Width="300" Height="190" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="TimerSetView" Width="350" Height="190" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <StackPanel Margin="14,14,14,0">
                         <TextBlock Style="{StaticResource Caption}" Text="ТАЙМЕР" Margin="8,0,0,0"/>
-                        <local:Puddle Height="56">
-                            <Button Style="{StaticResource IconButton}" HorizontalAlignment="Left" Click="TimerLess_Click">
-                                <local:Icon Kind="Minus" Width="16" Height="16"/>
+                        <Grid Height="56">
+                            <Button x:Name="LessButton" Style="{StaticResource TimerStep}" HorizontalAlignment="Left" Click="TimerLess_Click">
+                                <local:Icon Kind="Minus" Width="18" Height="18"/>
                             </Button>
-                            <local:Digits x:Name="SetupText" Text="25:00" FontSize="38" FontWeight="SemiBold"
-                                          FontFamily="{StaticResource Display}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" Click="TimerMore_Click">
-                                <local:Icon Kind="Plus" Width="16" Height="16"/>
+                            <Grid Margin="44,0" ClipToBounds="True">
+                                <Grid.OpacityMask>
+                                    <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,56">
+                                        <GradientStop Offset="0" Color="Transparent"/>
+                                        <GradientStop Offset="0.22" Color="White"/>
+                                        <GradientStop Offset="0.8" Color="White"/>
+                                        <GradientStop Offset="1" Color="Transparent"/>
+                                    </LinearGradientBrush>
+                                </Grid.OpacityMask>
+                                <local:Digits x:Name="SetupText" Text="25:00" QuickRoll="True" FontSize="38" FontWeight="SemiBold"
+                                              FontFamily="{StaticResource Display}" SizeChanged="SetupText_SizeChanged"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <local:Digits.RenderTransform>
+                                        <TranslateTransform x:Name="SetupMove"/>
+                                    </local:Digits.RenderTransform>
+                                </local:Digits>
+                            </Grid>
+                            <Button x:Name="MoreButton" Style="{StaticResource TimerStep}" HorizontalAlignment="Right" Click="TimerMore_Click">
+                                <local:Icon Kind="Plus" Width="18" Height="18"/>
                             </Button>
-                        </local:Puddle>
-                        <UniformGrid Rows="1" Margin="0,4,0,0">
-                            <Button Style="{StaticResource ChipButton}" Tag="5" Content="5 мин" Click="TimerPreset_Click"/>
-                            <Button Style="{StaticResource ChipButton}" Tag="10" Content="10 мин" Click="TimerPreset_Click"/>
-                            <Button Style="{StaticResource ChipButton}" Tag="15" Content="15 мин" Click="TimerPreset_Click"/>
-                            <Button Style="{StaticResource ChipButton}" Tag="25" Content="25 мин" Click="TimerPreset_Click"/>
-                            <Button Style="{StaticResource ChipButton}" Tag="45" Content="45 мин" Click="TimerPreset_Click"/>
+                        </Grid>
+                        <UniformGrid x:Name="Presets" Rows="1" Margin="-1,4,-1,0">
+                            <Button Style="{StaticResource TimerButton}" Tag="5" Content="5 мин" Click="TimerPreset_Click"/>
+                            <Button Style="{StaticResource TimerButton}" Tag="10" Content="10 мин" Click="TimerPreset_Click"/>
+                            <Button Style="{StaticResource TimerButton}" Tag="15" Content="15 мин" Click="TimerPreset_Click"/>
+                            <Button Style="{StaticResource TimerButton}" Tag="25" Content="25 мин" Click="TimerPreset_Click"/>
+                            <Button Style="{StaticResource TimerButton}" Tag="45" Content="45 мин" Click="TimerPreset_Click"/>
                         </UniformGrid>
                         <Button Style="{StaticResource ChipButton}" Height="36" Margin="2,10,2,0" Content="Запустить"
                                 Background="{StaticResource Orange}" Foreground="Black" FontSize="13.5" FontWeight="SemiBold"

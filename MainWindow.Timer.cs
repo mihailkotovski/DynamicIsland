@@ -28,6 +28,7 @@ public partial class MainWindow
 
     void ApplyTimerTint()
     {
+        UpdatePresetSelection();
         TimerRing.Stroke = BubbleRing.Stroke = BigRing.Stroke = _timerTint;
         TimerText.Foreground = BubbleText.Foreground = BigTimer.Foreground = BigTimerLabel.Foreground = MenuTimer.Foreground = _timerTint;
         TimerDisc.Fill = _timerTint;
@@ -151,11 +152,46 @@ public partial class MainWindow
 
     void SetMinutes(int minutes)
     {
-        _setupMinutes = Math.Clamp(minutes, 1, MaxMinutes);
+        minutes = Math.Clamp(minutes, 1, MaxMinutes);
+        if (minutes == _setupMinutes) return;
+        _setupMinutes = minutes;
         SetupText.Text = _setupMinutes + ":00";
+        UpdatePresetSelection();
     }
 
     void TimerRow_Click(object sender, RoutedEventArgs e) => ShowPanel(_countdown.IsActive ? Panel.Timer : Panel.TimerSet);
+
+    void SetupText_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged || e.PreviousSize.Width == 0 || !SetupText.IsVisible || !SystemParameters.ClientAreaAnimation) return;
+        // Keep the seconds in place as a leading digit appears or disappears, then recenter.
+        double from = SetupMove.X + (e.PreviousSize.Width - e.NewSize.Width) / 2;
+        SetupMove.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(from, 0, Ms(240))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        });
+    }
+
+    void UpdatePresetSelection()
+    {
+        bool animate = Presets.IsVisible && SystemParameters.ClientAreaAnimation;
+        string selected = _setupMinutes.ToString();
+        foreach (Button button in Presets.Children)
+        {
+            var color = Colors.White.WithAlpha(Equals(button.Tag, selected) ? .26 : .11);
+            var previous = (SolidColorBrush)button.Background;
+            if (color.Equals(previous.GetAnimationBaseValue(SolidColorBrush.ColorProperty))) continue;
+            var brush = new SolidColorBrush(color);
+            if (animate)
+                brush.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(previous.Color, color, Ms(190))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.Stop
+                });
+            button.Background = brush;
+        }
+    }
 
     void TimerLess_Click(object sender, RoutedEventArgs e) => SetMinutes(_setupMinutes - 1);
 

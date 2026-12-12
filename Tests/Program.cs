@@ -331,6 +331,53 @@ static class Program
         encoder.Save(stream);
     }
 
+    static void TimerSetup(MainWindow window)
+    {
+        var presets = window.Presets;
+        var buttons = presets.Children.OfType<Button>().ToArray();
+        void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        bool Highlighted(Button button)
+        {
+            var page = window.TimerSetView;
+            page.UpdateLayout();
+            var image = new RenderTargetBitmap((int)page.Width, (int)page.Height, 96, 96, PixelFormats.Pbgra32);
+            image.Render(page);
+            var sample = button.TranslatePoint(new Point(button.ActualWidth / 2, 4), page);
+            var pixel = new byte[4];
+            image.CopyPixels(new Int32Rect((int)sample.X, (int)sample.Y, 1, 1), pixel, 4, 0);
+            return pixel[3] > 45;
+        }
+
+        Check(buttons.All(button =>
+        {
+            var label = Descendants<ContentPresenter>(button).Single();
+            double left = label.TranslatePoint(default, button).X;
+            double right = button.ActualWidth - left - label.ActualWidth;
+            return Math.Min(left, right) >= 7;
+        }), "timer preset labels have clearance on both sides");
+        Check(Highlighted(buttons[3]), "timer starts with 25 minutes highlighted");
+        foreach (var button in buttons)
+        {
+            Click(button);
+            Check(window.SetupText.Text == button.Tag + ":00" && Highlighted(button), $"timer preset {button.Tag}");
+        }
+
+        Click(buttons[1]);
+        var less = window.LessButton;
+        var more = window.MoreButton;
+        Click(less);
+        Check(window.SetupText.Text == "9:00" && !buttons.Any(Highlighted), "custom minutes clear the preset");
+        Click(more);
+        Check(window.SetupText.Text == "10:00" && Highlighted(buttons[1]), "stepping back restores the preset");
+        for (int i = 0; i < 10; i++) Click(less);
+        Check(window.SetupText.Text == "1:00", "timer stops at one minute");
+        for (int i = 0; i < 99; i++) Click(more);
+        Check(window.SetupText.Text == "99:00", "timer stops at 99 minutes");
+        Click(buttons[3]);
+        window.TimerSetView.UpdateLayout();
+    }
+
     static void ModeAnimation(ModesView page)
     {
         var toggle = page.AutoHideSwitch;
@@ -457,7 +504,7 @@ static class Program
         var menuKinds = new HashSet<Glyph>();
         foreach (FrameworkElement view in new FrameworkElement[] { window.ModesPage, window.KaraokePage, window.MixerPage,
             window.ActivityView, window.ActivitiesPage, window.MenuView, window.SettingsView, window.LookView,
-            window.LyricsPage, window.WeatherView, window.PlaceView })
+            window.LyricsPage, window.WeatherView, window.PlaceView, window.TimerSetView })
         {
             view.Visibility = Visibility.Visible;
             view.Opacity = 1;
@@ -476,6 +523,7 @@ static class Program
             }
             if (view == window.KaraokePage) WrappedLyrics(window.KaraokePage);
             if (view == window.ModesPage) ModeAnimation(window.ModesPage);
+            if (view == window.TimerSetView) TimerSetup(window);
             if (view == window.MixerPage)
             {
                 var sliders = Descendants<Scrubber>(view).ToArray();
