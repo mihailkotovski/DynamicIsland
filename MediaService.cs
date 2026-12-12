@@ -319,10 +319,7 @@ sealed class MediaService
         {
             using var source = await thumbnail.OpenReadAsync();
             using var stream = source.AsStreamForRead();
-            var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-            buffer.Position = 0;
-            return await Task.Run(() => CoverPalette.Decode(buffer));
+            return await Task.Run(() => CoverPalette.Decode(stream));
         }
         catch
         {

@@ -14,7 +14,7 @@ public sealed class Gadget : FrameworkElement
     const double SpinFrom = -140, DropFrom = -34, LandSeconds = 0.9;
     const double SwayDegrees = 11, SwaySeconds = 1.25, BobHeight = 1, BobSeconds = 1.05;
 
-    static readonly Dictionary<Model, BitmapSource[]> Sheets = [];
+    static readonly Dictionary<Model, WeakReference<BitmapSource[]>> Sheets = [];
 
     public static readonly DependencyProperty TurnProperty = DependencyProperty.Register(
         nameof(Turn), typeof(double), typeof(Gadget),
@@ -30,6 +30,12 @@ public sealed class Gadget : FrameworkElement
         RenderTransformOrigin = new Point(0.5, 0.5);
         RenderTransform = new TransformGroup { Children = { _rock, _lift } };
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) return;
+            _frames = [];
+            InvalidateVisual();
+        };
     }
 
     public double Turn
@@ -68,7 +74,7 @@ public sealed class Gadget : FrameworkElement
 
     static BitmapSource[] FramesOf(Model model)
     {
-        if (Sheets.TryGetValue(model, out BitmapSource[]? frames)) return frames;
+        if (Sheets.TryGetValue(model, out var cached) && cached.TryGetTarget(out var existing)) return existing;
 
         var sheet = new BitmapImage();
         sheet.BeginInit();
@@ -79,10 +85,11 @@ public sealed class Gadget : FrameworkElement
 
         int width = sheet.PixelWidth / SheetColumns;
         int height = sheet.PixelHeight / ((FrameCount + SheetColumns - 1) / SheetColumns);
-        frames = new BitmapSource[FrameCount];
+        var frames = new BitmapSource[FrameCount];
         for (int i = 0; i < FrameCount; i++)
             frames[i] = Shades.Frozen(new CroppedBitmap(sheet, new Int32Rect(i % SheetColumns * width, i / SheetColumns * height, width, height)));
-        return Sheets[model] = frames;
+        Sheets[model] = new(frames);
+        return frames;
     }
 
     static DoubleAnimationUsingKeyFrames Swaying(double from, double to, TimeSpan wait, TimeSpan landed, IEasingFunction land,

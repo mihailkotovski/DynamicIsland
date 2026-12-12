@@ -55,9 +55,10 @@ sealed partial class LyricsService
     double _stretchedFor;
     bool _reworked;
     string _trackKey = "";
-    const int CacheSize = 24;
+    const int CacheSize = 24, MaxCachedLines = 12_000;
+    int _cachedLines;
     readonly Dictionary<string, Candidate[][]> _cache = [];
-    readonly Queue<string> _order = new();
+    readonly Queue<(string Key, int Lines)> _order = new();
     CancellationTokenSource? _request;
 
     public event Action? Changed;
@@ -71,6 +72,7 @@ sealed partial class LyricsService
 
         _trackKey = key;
         _found = [];
+        _stretched = None;
         _stretchedFor = 0;
         _reworked = Reworked.IsMatch(title);
         Cancel();
@@ -146,11 +148,18 @@ sealed partial class LyricsService
             sources.HasFlag((LyricSource)(1 << rank)) ? LoadFromAsync(source, rank, title, artist, request.Token, found) : Task.CompletedTask));
         if (request.IsCancellationRequested) return;
         _request = null;
-        if (found.Any(set => set.Length > 0))
+        int lines = found.Sum(set => set.Sum(candidate => candidate.Lines.Length));
+        if (lines is > 0 and <= MaxCachedLines)
         {
-            if (_order.Count >= CacheSize) _cache.Remove(_order.Dequeue());
+            while (_order.Count >= CacheSize || _cachedLines + lines > MaxCachedLines)
+            {
+                var oldest = _order.Dequeue();
+                _cache.Remove(oldest.Key);
+                _cachedLines -= oldest.Lines;
+            }
             _cache[_trackKey] = found;
-            _order.Enqueue(_trackKey);
+            _order.Enqueue((_trackKey, lines));
+            _cachedLines += lines;
         }
         IsPending = false;
         Changed?.Invoke();

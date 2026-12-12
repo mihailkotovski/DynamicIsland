@@ -23,6 +23,20 @@ public partial class MainWindow
     LyricsService.Line[] _seekLinesFrom = [];
     TimeSpan _seekLinesSpan;
     bool _seekLined;
+    (TimeSpan Position, TimeSpan Duration, double Progress, bool Counted) _lastSeekState;
+
+    (TimeSpan, TimeSpan, double, bool) SeekState => (_media.Position, _media.Duration, _media.Progress, _media.HasBarPosition);
+
+    void RefreshSeek()
+    {
+        if (!IsConcealed && !_seekLoop.Running && (_media.IsPlaying || SeekState != _lastSeekState ||
+            !ReferenceEquals(_playerLines, _seekLinesFrom))) _seekLoop.Start();
+    }
+
+    void WakeSeek()
+    {
+        if (_view == View.MediaBig && !IsConcealed) _seekLoop.Start();
+    }
 
     void StartSeekLoop()
     {
@@ -38,7 +52,7 @@ public partial class MainWindow
             KaraokePage.Fill(LyricTime);
             return true;
         }
-        if (_view != View.MediaBig && !_scrubbing) return false;
+        if ((_view != View.MediaBig || IsConcealed) && !_scrubbing) return false;
 
         double now = _clock.Elapsed.TotalSeconds;
         TimeSpan duration = _media.Duration;
@@ -51,26 +65,32 @@ public partial class MainWindow
         double track = SeekArea.ActualWidth > 0 ? SeekArea.ActualWidth : SeekTrackWidth;
         _seekFill.Target = track * shown;
         _seekHeight.Target = _scrubbing ? SeekDragHeight : SeekHeight;
-        _seekFill.Advance(dt);
-        _seekHeight.Advance(dt);
-
-        SeekPlain.Thickness = SeekLines.Thickness = Math.Max(_seekHeight.Value, MinSeekHeight);
-        SeekPlain.Fill = SeekLines.Fill = Math.Clamp(_seekFill.Value, 0, track);
-        double? pointer = SeekArea.IsMouseOver || _scrubbing ? Mouse.GetPosition(SeekLines).X : null;
-        SeekPlain.Advance(dt, pointer, Settings.SeekHover);
-        SeekLines.Advance(dt, pointer, Settings.SeekHover);
+        bool moving = _seekFill.Advance(dt) | _seekHeight.Advance(dt);
         MarkLineStarts(duration);
+        double? pointer = SeekArea.IsMouseOver || _scrubbing ? Mouse.GetPosition(SeekArea).X : null;
+        if (!_seekLined || SeekPlain.Opacity > 0) moving |= AdvanceBar(SeekPlain);
+        if (_seekLined || SeekLines.Opacity > 0) moving |= AdvanceBar(SeekLines);
         FillSungLine();
         AdvancePlayerLyrics(now, dt);
 
         TimeSpan at = known ? duration * shown : _media.Position;
         var label = counted ? ((int)at.TotalSeconds, known ? (int)(duration - at).TotalSeconds : NoSeconds) : (NoSeconds, NoSeconds);
-        if (label == _seekLabel) return true;
+        if (label != _seekLabel)
+        {
+            _seekLabel = label;
+            PosText.Text = counted ? FormatTime(at) : NoTime;
+            RemText.Text = known ? "-" + FormatTime(duration - at) : NoTime;
+        }
+        if (moving || _media.IsPlaying || _scrubbing || now < _scrubHeldUntil || _playerScrolling) return true;
+        _lastSeekState = SeekState;
+        return false;
 
-        _seekLabel = label;
-        PosText.Text = counted ? FormatTime(at) : NoTime;
-        RemText.Text = known ? "-" + FormatTime(duration - at) : NoTime;
-        return true;
+        bool AdvanceBar(LineBar bar)
+        {
+            bar.Thickness = Math.Max(_seekHeight.Value, MinSeekHeight);
+            bar.Fill = Math.Clamp(_seekFill.Value, 0, track);
+            return bar.Advance(dt, pointer, Settings.SeekHover);
+        }
     }
 
     void MarkLineStarts(TimeSpan duration)
@@ -91,6 +111,7 @@ public partial class MainWindow
         if (lined == _seekLined) return;
 
         _seekLined = lined;
+        WakeSeek();
         Duration time = Ms(animate ? 260 : 0);
         SeekLines.BeginAnimation(OpacityProperty, new DoubleAnimation(lined ? 1 : 0, time));
         SeekPlain.BeginAnimation(OpacityProperty, new DoubleAnimation(lined ? 0 : 1, time));
@@ -112,6 +133,7 @@ public partial class MainWindow
         if (SeekArea.ActualWidth <= 0 || !_media.Seekable) return;
 
         _scrubbing = true;
+        WakeSeek();
         _scrubFraction = SeekFraction(e);
         _seekFill.Tune(900, 60);
         PosText.Foreground = RemText.Foreground = Brushes.White;
@@ -120,6 +142,7 @@ public partial class MainWindow
 
     void Seek_MouseMove(object sender, MouseEventArgs e)
     {
+        WakeSeek();
         if (_scrubbing) _scrubFraction = SeekFraction(e);
     }
 

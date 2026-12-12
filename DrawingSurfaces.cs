@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
 using Windows.Graphics.DirectX;
@@ -77,19 +78,22 @@ sealed class DrawingSurfaces : IDisposable
     public CompositionDrawingSurface Create(BitmapSource bitmap)
     {
         int width = bitmap.PixelWidth, height = bitmap.PixelHeight, stride = width * BytesPerPixel;
-        var pixels = new byte[stride * height];
-        bitmap.CopyPixels(pixels, stride, 0);
-
         CompositionDrawingSurface surface = _graphics.CreateDrawingSurface(new Windows.Foundation.Size(width, height),
             DirectXPixelFormat.B8G8R8A8UIntNormalized, DirectXAlphaMode.Premultiplied);
+        var pixels = ArrayPool<byte>.Shared.Rent(stride * height);
         try
         {
+            bitmap.CopyPixels(pixels, stride, 0);
             Fill(surface, pixels, width, height, stride);
         }
         catch
         {
             surface.Dispose();
             throw;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(pixels);
         }
         return surface;
     }

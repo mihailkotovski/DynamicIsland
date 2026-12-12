@@ -7,6 +7,14 @@ public partial class MainWindow
 {
     PointerLyric? _pointerLyric;
     bool _pointerLyricBroken;
+    double _pointerLastUsed;
+
+    void ReleasePointerLyric()
+    {
+        var overlay = _pointerLyric;
+        _pointerLyric = null;
+        overlay?.Dispose();
+    }
 
     void PointerLyric_Click(object sender, RoutedEventArgs e)
     {
@@ -21,7 +29,14 @@ public partial class MainWindow
     void UpdatePointerLyric()
     {
         (string text, double sung, double seconds) = PointerLyricLine();
-        if ((text.Length == 0 && _pointerLyric == null) || _pointerLyricBroken) return;
+        if (_pointerLyricBroken) return;
+        if (text.Length > 0 && !_hovered) _pointerLastUsed = _clock.Elapsed.TotalSeconds;
+        else if (_pointerLyric == null) return;
+        else if (_clock.Elapsed.TotalSeconds - _pointerLastUsed >= 30)
+        {
+            ReleasePointerLyric();
+            return;
+        }
 
         if (_pointerLyric == null)
         {
@@ -45,7 +60,7 @@ public partial class MainWindow
         {
             App.Log(ex);
             _pointerLyricBroken = true;
-            _pointerLyric.ShowLine("", 0, 0);
+            ReleasePointerLyric();
         }
     }
 

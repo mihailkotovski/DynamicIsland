@@ -101,7 +101,11 @@ public partial class MainWindow
     void UpdateLyric(bool snap = false)
     {
         if (_view == View.Karaoke) UpdateKaraoke();
-        if (_view == View.MediaBig) UpdatePlayerLyrics(snap);
+        if (_view == View.MediaBig)
+        {
+            UpdatePlayerLyrics(snap);
+            RefreshSeek();
+        }
         if (_view != View.Media) return;
 
         LyricsService.Line[] lines = _lyrics.LinesFor(_media.Duration);
@@ -199,6 +203,7 @@ public partial class MainWindow
         for (int i = 0; i < _playerRows.Length; i++)
         {
             Lyric row = _playerRows[i].Row;
+            if (Math.Abs(i - Math.Max(index, 0)) > VisibleLineRange) row.ReleaseParting();
             if (i == index || i == was) HighlightLine(row, i == index, fade);
             if (i != index && Math.Abs(i - index) <= BlurredLineRange && Settings.LyricEffects) BlurLine(row, UnsungLineBlur, fade);
             else if (i == index) BlurLine(row, 0, fade);
@@ -215,6 +220,7 @@ public partial class MainWindow
         bool up = to <= _playerScroll;
         double now = _clock.Elapsed.TotalSeconds;
         _playerScroll = to;
+        _seekLoop.Start();
         StirLyrics();
         for (int i = 0; i < _playerRows.Length; i++)
         {
@@ -267,8 +273,8 @@ public partial class MainWindow
             Lyric row = _playerRows[i].Row;
             moving |= row.Part(overPlayer ? Mouse.GetPosition(row) : null, dt);
         }
-        foreach (CompactLyric line in new[] { LyricA, LyricB })
-            moving |= line.Part(overCompact && line == _lyricBlock ? Mouse.GetPosition(line) : null, dt);
+        moving |= LyricA.Part(overCompact && LyricA == _lyricBlock ? Mouse.GetPosition(LyricA) : null, dt);
+        moving |= LyricB.Part(overCompact && LyricB == _lyricBlock ? Mouse.GetPosition(LyricB) : null, dt);
         return moving;
     }
 
@@ -290,6 +296,17 @@ public partial class MainWindow
             };
         }
         PlayerLyricWait.BeginAnimation(OpacityProperty, fade);
+    }
+
+    void ReleasePlayerLyrics()
+    {
+        _playerIndex = -1;
+        _playerLines = _seekLinesFrom = [];
+        _playerRows = [];
+        _playerScrolling = false;
+        PlayerLyricLines.Children.Clear();
+        SeekLines.SetLines([], []);
+        SyncSeekStyle(false);
     }
 
     void RebuildPlayerLyrics()

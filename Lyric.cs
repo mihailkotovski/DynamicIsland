@@ -46,7 +46,8 @@ public sealed class Lyric : FrameworkElement
     FormattedText[] _letters = [];
     Point[] _letterOrigins = [];
     int[] _letterRows = [];
-    bool _partMoving;
+    bool _partMoving, _partPrepared;
+    Typeface Face => new((FontFamily)GetValue(TextElement.FontFamilyProperty), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
 
     public Lyric(string words, bool karaoke = false)
     {
@@ -79,8 +80,8 @@ public sealed class Lyric : FrameworkElement
             return new Size(width, LineHeight);
         }
 
-        var face = new Typeface((FontFamily)GetValue(TextElement.FontFamilyProperty), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-        _text = new FormattedText(_words, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, face, FontSize, Brushes.White,
+        ReleaseParting();
+        _text = new FormattedText(_words, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, FontSize, Brushes.White,
             VisualTreeHelper.GetDpi(this).PixelsPerDip)
         {
             MaxTextWidth = Math.Max(width, 1),
@@ -117,13 +118,18 @@ public sealed class Lyric : FrameworkElement
             _masks[i] = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, EndPoint = new Point(Math.Max(width, 1), 0) };
             foreach (double offset in MaskOffsets) _masks[i].GradientStops.Add(new GradientStop(Colors.Black, offset));
         }
-        if (!_karaoke) PrepareParting(face, width, rows);
         UpdateFill();
         return new Size(width, rows * LineHeight);
     }
 
     public bool Part(Point? pointer, double dt)
     {
+        if (!_partPrepared && !_karaoke && _text != null && pointer is { } at &&
+            at.Y >= -2 * LineHeight && at.Y <= _masks.Length * LineHeight + 2 * LineHeight)
+        {
+            _partPrepared = true;
+            PrepareParting(Face, _text.MaxTextWidth, _masks.Length);
+        }
         if (_parting == null) return false;
         bool moving = _parting.Advance(pointer, dt);
         if (moving || _partMoving) InvalidateVisual();
@@ -131,9 +137,19 @@ public sealed class Lyric : FrameworkElement
         return moving;
     }
 
+    internal void ReleaseParting()
+    {
+        if (!_partPrepared) return;
+        _partPrepared = _partMoving = false;
+        _parting = null;
+        _letters = [];
+        _letterOrigins = [];
+        _letterRows = [];
+        InvalidateVisual();
+    }
+
     void PrepareParting(Typeface face, double width, int rows)
     {
-        _parting = null;
         if (_words.Any(letter => letter is >= FirstJoinedLetter and <= LastJoinedLetter)) return;
 
         double pixelsPerDip = VisualTreeHelper.GetDpi(this).PixelsPerDip;

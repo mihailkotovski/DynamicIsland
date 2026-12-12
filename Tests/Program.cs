@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using DynamicIsland;
 
 static class Program
@@ -35,8 +36,15 @@ static class Program
 
     static void Run(string[] args)
     {
+        if (args.Contains("--measure-lyrics"))
+        {
+            MeasureLyrics();
+            return;
+        }
         Timers();
         Displays();
+        PlayerMotion();
+        if (args.Contains("--overlay")) Overlay();
         if (args.Contains("--devices"))
         {
             using var audio = new AudioService();
@@ -51,6 +59,87 @@ static class Program
         Lyrics().GetAwaiter().GetResult();
         Pages(args.Contains("--render"));
         Console.WriteLine($"{_passed} passed");
+    }
+
+    static void MeasureLyrics()
+    {
+        var size = new Size(340, double.PositiveInfinity);
+        for (int pass = 0; pass < 4; pass++)
+        {
+            var rows = new Canvas();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++)
+            {
+                var row = new Lyric($"Строка {i} для проверки прокрутки текста песни в плеере") { Width = 340 };
+                rows.Children.Add(row);
+                row.Measure(size);
+            }
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+            Console.WriteLine($"100 player rows: {allocated / 1048576d:F2} MiB allocated, {clock.Elapsed.TotalMilliseconds:F1} ms");
+            GC.KeepAlive(rows);
+        }
+    }
+
+    static void PlayerMotion()
+    {
+        const double dt = 1.0 / 60;
+        var size = new Size(260, 20);
+        foreach (bool solid in new[] { true, false })
+        foreach (var hover in Enum.GetValues<SeekHover>())
+        {
+            var bar = new LineBar { Solid = solid };
+            if (!solid) bar.SetLines([0, .4, .8], ["first", "second", "third"]);
+            bar.Measure(size);
+            bar.Arrange(new Rect(size));
+            bool Settles(double? x)
+            {
+                for (int i = 0; i < 180; i++)
+                    if (!bar.Advance(dt, x, hover)) return true;
+                return false;
+            }
+            Check(Settles(null) && bar.Advance(dt, 55, hover) && Settles(55) &&
+                bar.Advance(dt, null, hover) && Settles(null), $"bar settles on hover and leave ({hover}, solid={solid})");
+            bar.Arrange(new Rect(size));
+            Check(!bar.Advance(dt, null, hover) && bar.IsArrangeValid, "paused bar skips redraw");
+        }
+        var row = new Lyric("Весна, свет и ветер") { Width = 340 };
+        row.Measure(new Size(340, double.PositiveInfinity));
+        row.Arrange(new Rect(row.DesiredSize));
+        var pointer = new Point(35, 8);
+        Check(!row.Part(null, dt) && row.Part(pointer, dt), "player creates letter motion on demand");
+        row.ReleaseParting();
+        Check(!row.Part(null, dt) && row.Part(pointer, dt), "player can recreate released letters");
+    }
+
+    static void Overlay()
+    {
+        static void Pump(int milliseconds)
+        {
+            var frame = new DispatcherFrame();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
+            timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+            timer.Start();
+            Dispatcher.PushFrame(frame);
+        }
+
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool over = false;
+            using var overlay = new PointerLyric(new FontFamily("Segoe UI"), () => over);
+            overlay.ShowLine("Строка для проверки движения", 0, 5);
+            Native.Hide(overlay.Handle);
+            Pump(1250);
+            over = true;
+            Pump(1100);
+            Check(overlay.Text.Length == 0, "pointer overlay releases hidden line after fade");
+            overlay.ShowLine("Hidden", 1, 5);
+            Check(overlay.Text.Length == 0, "hovering the island keeps the overlay asleep");
+            over = false;
+            overlay.ShowLine("Resume", 2, 5);
+            Native.Hide(overlay.Handle);
+            Check(overlay.Text == "Resume", "pointer overlay wakes after hover");
+        }
     }
 
     sealed class Clock : TimeProvider
@@ -114,7 +203,7 @@ static class Program
             await Updater.ReplaceExeAsync(path, () => Task.CompletedTask);
             Check(File.ReadAllText(path) == "new" && File.ReadAllText(path + ".old") == "old", "successful swap retains backup");
             File.WriteAllText(path + ".part", "data");
-            var service = new ActivityService();
+            using var service = new ActivityService();
             var now = DateTime.UtcNow;
             Check(service.Downloads(folder, now).Single() is { Percent: null, IsDownload: true, Waiting: false, Name: "test.bin" },
                 "browser download shows file name without guessing progress");
@@ -122,10 +211,20 @@ static class Program
             Check(!service.Downloads(folder, now.AddMinutes(2)).Any(), "ignore stale partial files");
             File.AppendAllText(path + ".part", "more data");
             Check(!service.Downloads(folder, now.AddMinutes(3)).Single().Waiting, "growth resumes the download indicator");
+            File.Move(path + ".part", path + ".new");
+            Check(SpinWait.SpinUntil(() => service.DownloadsChanged, 3000) &&
+                !service.Downloads(folder, now.AddMinutes(3)).Any(), "rename completes a browser download");
+            File.Move(path + ".new", path + ".crdownload");
+            File.SetLastWriteTimeUtc(path + ".crdownload", now.AddMinutes(3));
+            Check(SpinWait.SpinUntil(() => service.DownloadsChanged, 3000) &&
+                service.Downloads(folder, now.AddMinutes(3)).Single().Name == "test.bin",
+                "new partial file wakes the watcher before the fallback scan");
+            File.Delete(path + ".crdownload");
+            Check(!service.Downloads(folder, now.AddMinutes(3)).Any(), "remove a cancelled download");
         }
         finally
         {
-            foreach (string suffix in new[] { "", ".old", ".new", ".part" }) File.Delete(path + suffix);
+            foreach (string suffix in new[] { "", ".old", ".new", ".part", ".crdownload" }) File.Delete(path + suffix);
             Directory.Delete(folder);
         }
 
@@ -602,7 +701,14 @@ static class Program
                 Check(mixer.Scroll.VerticalOffset == 24 && pixels[3] == 0 && pixels[^1] >= 28,
                     "partly scrolled highlight stays below master");
             }
-            if (view == window.KaraokePage) KaraokeEdges(window.KaraokePage, lines, render);
+            if (view == window.KaraokePage)
+            {
+                KaraokeEdges(window.KaraokePage, lines, render);
+                window.KaraokePage.ReleaseRows();
+                Check(window.KaraokePage.Rows.Children.Count == 0, "release hidden karaoke rows");
+                window.KaraokePage.Update("Караоке", true, false, TimeSpan.FromSeconds(45), lines[4].Time, 4, lines);
+                Check(window.KaraokePage.Rows.Children.Count == lines.Length, "reopen karaoke on the same song");
+            }
             view.Visibility = Visibility.Collapsed;
         }
         Check(menuKinds.Contains(Glyph.Gear) && menuKinds.Contains(Glyph.Search), "menu and search use motion icons");

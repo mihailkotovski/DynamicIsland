@@ -32,6 +32,7 @@ public partial class MainWindow
         _nextScan = 0;
         if (!Settings.Activities || Settings.GameMode)
         {
+            _activityService.Dispose();
             _activityService = new ActivityService();
             ShowActivities([]);
             return;
@@ -42,7 +43,7 @@ public partial class MainWindow
 
     async Task ScanActivities()
     {
-        if (_scanning || _clock.ElapsedMilliseconds < _nextScan) return;
+        if (_scanning || (_clock.ElapsedMilliseconds < _nextScan && !_activityService.DownloadsChanged)) return;
         _scanning = true;
         int version = _scanVersion;
         try
@@ -56,7 +57,8 @@ public partial class MainWindow
         finally
         {
             _scanning = false;
-            _nextScan = _clock.ElapsedMilliseconds + (Settings.Economy ? 4500 : HasActivity ? 800 : 1800);
+            if (version == _scanVersion)
+                _nextScan = _clock.ElapsedMilliseconds + (Settings.Economy ? 4500 : HasActivity ? 800 : 1800);
         }
     }
 

@@ -13,7 +13,7 @@ using Vector = System.Windows.Vector;
 
 namespace DynamicIsland;
 
-sealed class PointerLyric
+sealed class PointerLyric : IDisposable
 {
     const double TextSize = 17;
     const double MaxTextWidth = 460;
@@ -48,11 +48,14 @@ sealed class PointerLyric
 
     const double PrintMargin = 14, PrintDpi = 96;
     const double ShadowBlur = 12, ShadowDrop = 2, ShadowDown = 270, ShadowOpacity = 0.7;
-    static readonly TimeSpan HiddenPoll = TimeSpan.FromMilliseconds(60);
+    static readonly TimeSpan RestInterval = TimeSpan.FromMilliseconds(34);
 
     sealed record Letter(SpriteVisual Visual, Vector2 Pivot, double X, double AppearAt);
 
-    sealed record Word(SpriteVisual Visual, Vector2 Pivot, double Width, double Start);
+    sealed record Word(SpriteVisual Visual, Vector2 Pivot, double Width, double Start)
+    {
+        public bool Visible { get; set; }
+    }
 
     sealed record Line(string Text, PointerLyricShape Shape, ContainerVisual Visual, CompositionDrawingSurface Surface,
         Letter[] Letters, Word[] Words, double Width, double Scale, double BuiltAt)
@@ -76,7 +79,8 @@ sealed class PointerLyric
     readonly ContainerVisual _root;
     readonly DrawingSurfaces _surfaces;
     readonly FrameLoop _loop;
-    readonly DispatcherTimer _hiddenPoll = new() { Interval = HiddenPoll };
+    readonly DispatcherTimer _restTimer = new() { Interval = RestInterval };
+    double _lastFrame;
     readonly Stopwatch _clock = Stopwatch.StartNew();
     readonly Spring _followX = new(0, FollowStiffness, FollowDamping), _followY = new(0, FollowStiffness, FollowDamping);
     readonly Spring _side = new(1, SideStiffness, SideDamping);
@@ -102,8 +106,29 @@ sealed class PointerLyric
         _target.Root = _root;
         _surfaces = new DrawingSurfaces(_compositor);
 
-        _loop = new FrameLoop(Advance);
-        _hiddenPoll.Tick += (_, _) => WakeIfRevealed();
+        _loop = new FrameLoop(Advance, 0.015);
+        _restTimer.Tick += (_, _) => RestFrame();
+    }
+
+    public void Dispose()
+    {
+        _loop.Stop();
+        _restTimer.Stop();
+        ClearLines();
+        _target.Dispose();
+        _root.Dispose();
+        _surfaces.Dispose();
+        _compositor.Dispose();
+        Native.Destroy(_hwnd);
+    }
+
+    void ClearLines()
+    {
+        _restTimer.Stop();
+        if (_line != null) Discard(_line);
+        if (_leaving != null) Discard(_leaving);
+        _line = _leaving = null;
+        Native.Hide(_hwnd);
     }
 
     public IntPtr Handle => _hwnd;
@@ -122,6 +147,7 @@ sealed class PointerLyric
 
     public void ShowLine(string text, double sung, double seconds)
     {
+        if (_line == null && _leaving == null && _isPointerOverIsland()) return;
         if (text == Text)
         {
             if (_line != null) Retime(_line, sung, seconds);
@@ -152,7 +178,7 @@ sealed class PointerLyric
         if (_leaving != null) _leaving.LeftAt = Now;
         _line = line;
 
-        _hiddenPoll.Stop();
+        _restTimer.Stop();
         _loop.Start();
     }
 
@@ -221,19 +247,25 @@ sealed class PointerLyric
     bool Advance(double dt)
     {
         double now = Now, width = TextWidth;
-        CoverScreen();
-        Point pointer = Native.CursorPosition;
-        _scale = Native.ScaleAt(pointer);
+        _lastFrame = now;
         bool hide = _isPointerOverIsland();
         _shown.Target = hide ? 0 : 1;
         bool busy = _shown.Advance(dt);
+        if (hide && _shown.Value < HiddenEnough)
+        {
+            ClearLines();
+            return false;
+        }
+        CoverScreen();
+        Point pointer = Native.CursorPosition;
+        _scale = Native.ScaleAt(pointer);
 
         ChooseSide(pointer, width, false);
         Point spot = SpotNear(pointer, width);
         _followX.Target = spot.X;
         _followY.Target = spot.Y;
         busy |= _followX.Advance(dt) | _followY.Advance(dt) | _side.Advance(dt);
-        if (_line != null) busy |= Scroll(_line, now, dt);
+        if (_line != null) Scroll(_line, now, dt);
         if (_leaving != null) Scroll(_leaving, now, dt);
 
         if (_leaving != null && now - _leaving.LeftAt >= LeaveSeconds)
@@ -243,7 +275,7 @@ sealed class PointerLyric
         }
         if (_line == null && _leaving == null)
         {
-            Native.Hide(_hwnd);
+            ClearLines();
             return false;
         }
         busy |= _leaving != null || (_line != null && IsAppearing(_line, now));
@@ -252,19 +284,25 @@ sealed class PointerLyric
         if (_line != null) Arrange(_line, pose, now);
         if (_leaving != null) Arrange(_leaving, pose, now);
 
-        if (!hide || _shown.Value >= HiddenEnough || busy) return true;
-        _hiddenPoll.Start();
+        if (busy) return true;
+        // A timer lets WPF stop requesting display frames during gentle drift.
+        _restTimer.Start();
         return false;
     }
 
-    void WakeIfRevealed()
+    void RestFrame()
     {
-        if (_isPointerOverIsland()) return;
-        _hiddenPoll.Stop();
-        Point pointer = Native.CursorPosition;
-        _scale = Native.ScaleAt(pointer);
-        SnapTo(pointer, TextWidth);
-        _loop.Start();
+        try
+        {
+            if (!Advance(Math.Min(0.05, Now - _lastFrame))) return;
+            _restTimer.Stop();
+            _loop.Start();
+        }
+        catch (Exception ex)
+        {
+            _restTimer.Stop();
+            App.Log(ex);
+        }
     }
 
     Pose PoseAt(double now, Vector speed)
@@ -279,13 +317,13 @@ sealed class PointerLyric
         return new Pose(side, Radians(yaw), Radians(pitch), Radians(roll), depth, DriftRise * Wave(now, DriftRiseSeconds), speed, shown, _scale, anchor);
     }
 
-    static bool Scroll(Line line, double now, double dt)
+    static void Scroll(Line line, double now, double dt)
     {
-        if (line.Words.Length == 0) return false;
+        if (line.Words.Length == 0) return;
 
         double sung = line.Seconds > 0 ? (now - line.StartedAt) / line.Seconds : 0;
         if (!line.IsLeaving) line.Scroll.Target = WordAt(line.Words, sung);
-        return line.Scroll.Advance(dt);
+        line.Scroll.Advance(dt);
     }
 
     static int WordAt(Word[] words, double sung)
@@ -312,14 +350,23 @@ sealed class PointerLyric
         for (int i = 0; i < line.Words.Length; i++)
         {
             Word word = line.Words[i];
-            double row = i - line.Scroll.Value, size = 1 - (1 - FarWordScale) * Math.Min(Math.Abs(row), 1);
+            double row = i - line.Scroll.Value;
+            float opacity = (float)(RowOpacity(row) * appeared * (1 - gone) * pose.Shown);
+            if (opacity <= 0)
+            {
+                if (word.Visible) word.Visual.Opacity = 0;
+                word.Visible = false;
+                continue;
+            }
+            word.Visible = true;
+            double size = 1 - (1 - FarWordScale) * Math.Min(Math.Abs(row), 1);
             Vector trail = -pose.Speed * TrailSeconds * Math.Min(Math.Abs(row) * WordTrailPerRow, 1);
             if (trail.Length > MaxTrail) trail *= MaxTrail / trail.Length;
 
             double x = nearEdge - align * word.Width * size + trail.X;
             double y = RowOffset(row) + pose.Rise - NearRowPitch * gone + trail.Y;
             word.Visual.TransformMatrix = Placed(word.Pivot, size * resize, size * resize, cosRoll, sinRoll, pose.Anchor, x * pose.Scale, y * pose.Scale);
-            word.Visual.Opacity = (float)(RowOpacity(row) * appeared * (1 - gone) * pose.Shown);
+            word.Visual.Opacity = opacity;
         }
     }
 
@@ -353,6 +400,7 @@ sealed class PointerLyric
 
         foreach (Letter letter in line.Letters)
         {
+            if (now <= letter.AppearAt) continue;
             double appeared = 1 - Math.Pow(1 - Math.Clamp((now - letter.AppearAt) / EnterSeconds, 0, 1), 3);
             double fromPointer = Math.Clamp((pose.Side * letter.X + line.Width / 2) / Math.Max(line.Width, 1), 0, 1);
             double ripple = 2 * Math.PI * letter.X / RippleLength - ripplePhase;
@@ -374,7 +422,9 @@ sealed class PointerLyric
         }
     }
 
-    static bool IsAppearing(Line line, double now) => line.Letters.Length > 0 && now - line.Letters.Max(letter => letter.AppearAt) < EnterSeconds;
+    static bool IsAppearing(Line line, double now) => line.Shape == PointerLyricShape.Column
+        ? now - line.BuiltAt < ColumnEnterSeconds
+        : line.Letters.Length > 0 && now - Math.Max(line.Letters[0].AppearAt, line.Letters[^1].AppearAt) < EnterSeconds;
 
     static double Wave(double now, double seconds) => Math.Sin(2 * Math.PI * now / seconds);
 
@@ -405,7 +455,7 @@ sealed class PointerLyric
 
         int[] edges = [0, .. Enumerable.Range(1, words.Length - 1).Select(i => PrintPixel(i * pitch - (pitch - wordHeight) / 2, scale)), print.PixelHeight];
         double[] weights = [.. words.Select(word => word.Text.Count(char.IsLetterOrDigit) + 1.0)];
-        double total = weights.Sum(), start = Now;
+        double total = weights.Sum(), start = Now, elapsed = 0;
 
         Word[] placed = [.. words.Select((word, i) =>
         {
@@ -413,7 +463,9 @@ sealed class PointerLyric
             SpriteVisual sprite = CreateSprite(surface, 0, edges[i], right, edges[i + 1]);
             visual.Children.InsertAtTop(sprite);
             var pivot = new Vector2(PrintPixel(0, scale), PrintPixel(i * pitch + wordHeight / 2, scale) - edges[i]);
-            return new Word(sprite, pivot, word.WidthIncludingTrailingWhitespace, weights.Take(i).Sum() / total);
+            double at = elapsed / total;
+            elapsed += weights[i];
+            return new Word(sprite, pivot, word.WidthIncludingTrailingWhitespace, at);
         })];
         return new Line(text, PointerLyricShape.Column, visual, surface, [], placed, width, scale, start);
     }

@@ -172,6 +172,9 @@ public partial class MainWindow : Window
         _glass = new Glass(this);
         _eqLoop = new FrameLoop(AdvanceEq, EqFrameSeconds);
         _seekLoop = new FrameLoop(AdvanceSeek);
+        SeekArea.MouseEnter += (_, _) => WakeSeek();
+        SeekArea.MouseLeave += (_, _) => WakeSeek();
+        SeekArea.SizeChanged += (_, _) => WakeSeek();
         _partLoop = new FrameLoop(AdvanceLyricParting);
         _hideAtEdge = new DelayedAction(HideAtEdge);
         _transientTimeout = new DelayedAction(EndTransient);
@@ -325,6 +328,9 @@ public partial class MainWindow : Window
     {
         SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
         _ticker.Stop();
+        _scanVersion++;
+        _activityService.Dispose();
+        ReleasePointerLyric();
         _lyrics.Cancel();
         _audio.VolumeChanged -= OnVolumeChanged;
         _audio.Dispose();

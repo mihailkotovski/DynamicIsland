@@ -58,6 +58,7 @@ public partial class MainWindow
         UpdateBubbleTargets(compact);
         UpdateEdge();
         UpdateTickRate();
+        WakeSeek();
         SyncEq();
         _offsetY.Target = IsConcealed ? -(shape.Height + OffscreenMargin + Settings.Gap * 100.0 / Settings.Scale) : 0;
         _scale.Target = dragging ? 1 : _pressed ? (compact ? PressedScale : PressedOpenScale) : _hovered && compact ? HoverScale : 1;

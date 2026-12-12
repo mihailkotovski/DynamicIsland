@@ -8,7 +8,7 @@ namespace DynamicIsland;
 
 sealed record LiveTask(string Name, string Subtitle, string Value, int? Percent, bool IsDownload = false, bool Waiting = false);
 
-sealed class ActivityService
+sealed class ActivityService : IDisposable
 {
     static readonly Regex Progress = new(@"(?<![\d.,])(100|[0-9]{1,2})(?:[.,]\d+)?\s*%", RegexOptions.CultureInvariant);
     static readonly Guid DownloadsId = new("374DE290-123F-4565-9164-39C4925E467B");
@@ -25,6 +25,49 @@ sealed class ActivityService
 
     // A file held open by a browser can grow without its last-write timestamp changing.
     readonly Dictionary<string, (long Size, DateTime Seen)> _downloads = new(StringComparer.OrdinalIgnoreCase);
+    FileSystemWatcher? _watcher;
+    string _folder = "";
+    DateTime _nextCheck;
+    int _dirty = 1;
+    volatile bool _disposed;
+
+    public bool DownloadsChanged => Volatile.Read(ref _dirty) != 0;
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Interlocked.Exchange(ref _watcher, null)?.Dispose();
+    }
+
+    void Watch(string folder)
+    {
+        FileSystemWatcher? watcher = null;
+        try
+        {
+            watcher = new FileSystemWatcher(folder) { NotifyFilter = NotifyFilters.FileName };
+            watcher.Filters.Add("*.crdownload");
+            watcher.Filters.Add("*.part");
+            watcher.Filters.Add("*.download");
+            watcher.Created += Changed;
+            watcher.Deleted += Changed;
+            watcher.Renamed += Changed;
+            watcher.Error += (_, _) =>
+            {
+                if (Interlocked.CompareExchange(ref _watcher, null, watcher) == watcher) watcher.Dispose();
+                Interlocked.Exchange(ref _dirty, 1);
+            };
+            watcher.EnableRaisingEvents = true;
+            Interlocked.Exchange(ref _watcher, watcher)?.Dispose();
+            // The UI can turn off monitoring while the worker is opening the folder.
+            if (_disposed) Interlocked.Exchange(ref _watcher, null)?.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.ComponentModel.Win32Exception)
+        {
+            watcher?.Dispose();
+        }
+    }
+
+    void Changed(object sender, FileSystemEventArgs e) => Interlocked.Exchange(ref _dirty, 1);
 
     public LiveTask[] Read()
     {
@@ -48,8 +91,11 @@ sealed class ActivityService
 
         try
         {
-            if (SHGetKnownFolderPath(in DownloadsId, 0x4000, IntPtr.Zero, out string folder) == 0)
-                tasks.AddRange(Downloads(folder, DateTime.UtcNow));
+            DateTime now = DateTime.UtcNow;
+            string folder = _folder;
+            if (now >= _nextCheck && SHGetKnownFolderPath(in DownloadsId, 0x4000, IntPtr.Zero, out var current) == 0)
+                folder = current;
+            if (folder.Length > 0) tasks.AddRange(Downloads(folder, now));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return tasks.ToArray();
@@ -74,17 +120,35 @@ sealed class ActivityService
 
     internal IEnumerable<LiveTask> Downloads(string folder, DateTime now)
     {
-        var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in new DirectoryInfo(folder).EnumerateFiles())
+        bool dirty = Interlocked.Exchange(ref _dirty, 0) != 0;
+        if (_folder != folder)
         {
-            if (file.Extension.ToLowerInvariant() is not (".crdownload" or ".part" or ".download")) continue;
-            present.Add(file.Name);
-            DateTime changed = file.LastWriteTimeUtc;
-            if (_downloads.TryGetValue(file.Name, out var previous))
+            Interlocked.Exchange(ref _watcher, null)?.Dispose();
+            _folder = folder;
+            _downloads.Clear();
+            _nextCheck = default;
+        }
+        if (_watcher == null && (now >= _nextCheck || dirty)) Watch(folder);
+        if (_watcher == null || now >= _nextCheck || dirty)
+        {
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles())
             {
-                if (previous.Size != file.Length) changed = now;
-                else if (previous.Seen > changed) changed = previous.Seen;
+                if (file.Extension.ToLowerInvariant() is ".crdownload" or ".part" or ".download")
+                    _downloads.TryAdd(file.Name, (file.Length, file.LastWriteTimeUtc));
             }
+            if (now >= _nextCheck) _nextCheck = now + Recent;
+        }
+        foreach (string name in _downloads.Keys.ToArray())
+        {
+            var file = new FileInfo(Path.Combine(folder, name));
+            if (!file.Exists)
+            {
+                _downloads.Remove(name);
+                continue;
+            }
+            var previous = _downloads[name];
+            DateTime changed = previous.Size != file.Length ? now : file.LastWriteTimeUtc;
+            if (previous.Seen > changed) changed = previous.Seen;
             _downloads[file.Name] = (file.Length, changed);
             if (now - changed > Recent) continue;
             double megabytes = file.Length / 1048576d;
@@ -94,6 +158,5 @@ sealed class ActivityService
             yield return new(Path.GetFileNameWithoutExtension(file.Name), waiting ? "Нет новых данных" : "Загрузка",
                 size, null, IsDownload: true, Waiting: waiting);
         }
-        foreach (string key in _downloads.Keys.Where(k => !present.Contains(k)).ToArray()) _downloads.Remove(key);
     }
 }

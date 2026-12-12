@@ -51,6 +51,15 @@ public partial class KaraokeView : UserControl
         };
     }
 
+    internal void ReleaseRows()
+    {
+        _loop.Stop();
+        ResetWave();
+        _current = -1;
+        _lines = [];
+        Rows.Children.Clear();
+    }
+
     internal void Update(string name, bool seekable, bool pending, TimeSpan duration,
         TimeSpan at, int current, LyricsService.Line[] lines)
     {
