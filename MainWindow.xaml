@@ -797,7 +797,7 @@
                                     </Grid>
                                 </Button>
                                 <Button Style="{StaticResource RowButton}" Click="Bass_Click"
-                                        ToolTip="В покое наведите на кота, чтобы увидеть время. Под музыку глаза Баса двигаются в такт.">
+                                        AutomationProperties.HelpText="В покое наведите на кота, чтобы увидеть время. Под музыку глаза Баса двигаются в такт.">
                                     <Grid>
                                         <local:Icon Style="{StaticResource RowIcon}" Kind="Cat"/>
                                         <TextBlock Style="{StaticResource RowLabel}" Text="Кот Бас"/>

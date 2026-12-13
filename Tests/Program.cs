@@ -683,6 +683,9 @@ static class Program
                 var rows = window.LookRows;
                 Check(rows.ActualHeight + rows.Margin.Top + rows.Margin.Bottom <= view.ActualHeight,
                     "appearance settings fit without scrolling when previews are closed");
+                var bassRow = Descendants<Button>(rows).Single(button => button.IsAncestorOf(window.BassSwitch));
+                Check(bassRow.ToolTip == null && !string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(bassRow)),
+                    "Bass help stays accessible without a hover popup");
             }
             if (view == window.TimerSetView) TimerSetup(window);
             if (view == window.MixerPage)
