@@ -13,7 +13,6 @@ public partial class MainWindow
     const double CompactMediaWidth = 210;
     const double MaxCompactMediaWidth = 440;
     const double TrackNameWidth = 300;
-    const double LyricInset = 77;
     const double LyricFadeEdge = 8;
     const double LyricScrollSpeed = 36;
     const double LyricGapSeconds = 4;
@@ -108,6 +107,9 @@ public partial class MainWindow
         }
         if (_view != View.Media) return;
 
+        Thickness margin = new(36, 0, BassEnabled ? 65 : 41, 0);
+        bool relayout = LyricBox.Margin != margin;
+        if (relayout) LyricBox.Margin = margin;
         LyricsService.Line[] lines = _lyrics.LinesFor(_media.Duration);
         TimeSpan at = LyricTime;
         int index = LineAt(lines, at);
@@ -117,34 +119,35 @@ public partial class MainWindow
         TimeSpan end = index + 1 < lines.Length ? lines[index + 1].Time : _media.Duration;
         double seconds = (end - at).TotalSeconds;
         bool named = text.Length == 0 && (index < 0 || seconds >= LyricGapSeconds);
-        if (ReferenceEquals(lines, _lyricLines) && index == _lyricIndex && (!named || title == _lyricTitle)) return;
+        if (!relayout && ReferenceEquals(lines, _lyricLines) && index == _lyricIndex && (!named || title == _lyricTitle)) return;
 
         _lyricLines = lines;
         _lyricIndex = index;
         _lyricTitle = title;
-        ShowLyric(named ? title : text, seconds, snap, named);
+        ShowLyric(named ? title : text, seconds, snap, named, relayout);
     }
 
-    void ShowLyric(string text, double seconds, bool snap, bool named)
+    void ShowLyric(string text, double seconds, bool snap, bool named, bool relayout)
     {
         CompactLyric old = _lyricBlock;
-        if (text == old.Text && (text.Length == 0 || (named && _lyricShowsTitle))) return;
+        if (!relayout && text == old.Text && (text.Length == 0 || (named && _lyricShowsTitle))) return;
+        double inset = LyricBox.Margin.Left + LyricBox.Margin.Right;
         CompactLyric next = _lyricBlock = old == LyricA ? LyricB : LyricA;
         _lyricShowsTitle = named;
 
         old.Leave(snap);
         next.Show(text, named ? _dim : Brushes.White,
-            named ? TrackNameWidth - LyricInset - 2 * LyricFadeEdge : double.PositiveInfinity, Settings.LyricChange);
+            named ? TrackNameWidth - inset - 2 * LyricFadeEdge : double.PositiveInfinity, Settings.LyricChange);
         next.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double width = next.DesiredSize.Width;
         Canvas.SetTop(next, Math.Round((LyricBox.Height - next.DesiredSize.Height) / 2));
 
         _compactMediaWidth = text.Length == 0
             ? CompactMediaWidth
-            : Math.Clamp(width + 2 * LyricFadeEdge + LyricInset, CompactMediaWidth, MaxCompactMediaWidth);
+            : Math.Clamp(width + 2 * LyricFadeEdge + inset, CompactMediaWidth, MaxCompactMediaWidth);
         next.IslandWidth = _compactMediaWidth;
         CentreLyrics();
-        double box = _compactMediaWidth - LyricInset;
+        double box = _compactMediaWidth - inset;
         double overflow = width - (box - 2 * LyricFadeEdge);
         if (!snap) _width.Tune(280, 30);
         UpdateTargets();

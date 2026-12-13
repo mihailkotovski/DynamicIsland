@@ -48,7 +48,7 @@ public partial class MainWindow
         _height.Target = shape.Height + pull;
         _radius.Target = shape.Radius + pull * PullRounding;
         _leanX.Target = lean;
-        if (MediaSpots.TryGetValue(_view, out MediaSpot spot))
+        if (TryMediaSpot(_view, out MediaSpot spot))
         {
             _coverTop.Target = spot.CoverTop + pull / 2;
             _barsCenterY.Target = spot.BarsCenterY + pull / 2;
@@ -57,6 +57,7 @@ public partial class MainWindow
         if (dragging) TuneDragSprings(true);
         UpdateBubbleTargets(compact);
         UpdateEdge();
+        AimBass();
         UpdateTickRate();
         WakeSeek();
         SyncEq();
@@ -114,7 +115,7 @@ public partial class MainWindow
         foreach (Spring spring in _springs) moving |= spring.Advance(dt);
         ApplyShape();
         if (!moving) EndMorph();
-        return moving || IsLyricSettling;
+        return moving || IsLyricSettling || BassAnimating;
     }
 
     void ApplyShape()
@@ -153,6 +154,7 @@ public partial class MainWindow
         SharpenLyricCache(dpi);
 
         PlaceCoverAndBars(pill);
+        PlaceBass(pill, size * scale);
         PlaceBubble(pill, r, scale);
         CutGlass(dpi);
     }

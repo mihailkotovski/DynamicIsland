@@ -158,6 +158,7 @@ public partial class MainWindow
     {
         _spectrum.Active = IsEqVisible && _media.IsPlaying && !Settings.Economy;
         Eq.SetVisible(!Settings.GameMode && !ShowingActivityRing);
+        Bass.Activity = ShowingActivityRing;
         ActivityHit.SetVisible(ShowingActivityRing);
         if (IsEqVisible && _media.IsPlaying) _eqLoop.Start();
         else if (!IsEqVisible) _eqLoop.Stop();
@@ -176,6 +177,7 @@ public partial class MainWindow
         }
 
         bool moving = Eq.Tick(bands, level, playing, now, dt);
+        if (moving && Bass.Visibility == Visibility.Visible) Bass.InvalidateVisual();
         if (_view == View.MediaBig)
             moving |= Settings.Backdrop == Backdrop.Glow ? Glow.Tick(Eq, now, dt) : AdvanceBackdrop(bands, playing, now, dt);
         return IsEqVisible && (playing || moving);

@@ -58,6 +58,16 @@ internal readonly struct MenuArt(DrawingContext dc, Brush ink, double time)
     {
         switch (kind)
         {
+            case Glyph.Cat:
+                Turn(-9 * Pulse(0, .35, .85) + 5 * Pulse(.65, 1, 1.5));
+                Path("M2 5Q2 1 5 3L9 6Q12 5 15 6L19 3Q22 1 22 5V13Q22 22 12 22Q2 22 2 13Z " +
+                     "M4 5L4 13Q4 20 12 20Q20 20 20 13L20 5L15.5 8Q12 7 8.5 8Z");
+                double eye = 4 - 2.6 * Pulse(.2, .36, .51);
+                Box(7.5, 12 - eye / 2, 2, eye, 1);
+                Box(14.5, 12 - eye / 2, 2, eye, 1);
+                Path("M10 15H14L12 17Z");
+                dc.Pop();
+                break;
             case Glyph.Timer:
                 Box(8.5, 1, 7, 2.5);
                 Turn(-45, 19.5, 5.5);

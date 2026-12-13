@@ -578,9 +578,65 @@ static class Program
         }
     }
 
+    static void BassFrames()
+    {
+        var eq = new Equalizer { Bars = 8, Few = 5 };
+        var bass = new BassMascot { Meter = eq };
+        var bounds = new Rect(0, 0, 210, 154);
+        var idle = new BassMascot.Pose(new Rect(46, 24, 118, 34), 8, 0, 0, 0, 0, 0, 0);
+        var music = idle with { Pill = new Rect(0, 24, 210, 34), Music = 1 };
+
+        byte[] Frame(BassMascot.Pose pose, Int32Rect area)
+        {
+            bass.Place(pose);
+            bass.Measure(bounds.Size);
+            bass.Arrange(bounds);
+            bass.UpdateLayout();
+            var image = new RenderTargetBitmap((int)bounds.Width, (int)bounds.Height, 96, 96, PixelFormats.Pbgra32);
+            image.Render(bass);
+            var pixels = new byte[area.Width * area.Height * 4];
+            image.CopyPixels(area, pixels, area.Width * 4, 0);
+            return pixels;
+        }
+
+        var face = new Int32Rect(81, 24, 48, 34);
+        var resting = Frame(idle, face);
+        Check(resting.Any(b => b != 0) && !resting.SequenceEqual(Frame(idle with { Sleep = 1 }, face)),
+            "Bass closes his eyes at rest");
+        foreach (int gap in new[] { 0, 2, 8, 18 })
+            Check(!Frame(idle with { Gap = gap }, new(0, 0, 210, 24 - gap)).Any(b => b != 0),
+                $"Bass stays within the {gap}px top gap");
+        Check(!Frame(idle with { Clock = 1, Gaze = -1 }, new(62, 31, 44, 20)).Any(b => b != 0),
+            "the clock has room when Bass moves aside");
+        foreach (int height in new[] { 54, 100, 130 })
+        {
+            var pull = BassMascot.PullLayout.FromHeight(height);
+            var stretched = idle with { Pill = new Rect(33, 24, 144, height), Clock = 1, Pull = pull };
+            int middle = 24 + height / 2;
+            Check(pull.Stack == 1 && pull.Zoom > 0 &&
+                Frame(stretched, new(94, 26, 22, middle - 26)).Any(b => b != 0) &&
+                !Frame(stretched, new(46, middle, 118, height / 2)).Any(b => b != 0),
+                $"Bass stays above the centered clock during a pull to {height}px");
+        }
+        Check(BassMascot.PullLayout.FromHeight(34) == default, "cancelled pull restores the compact layout");
+        Check(!Frame(music, new(7, 30, 138, 22)).Any(b => b != 0), "Bass leaves the cover and lyrics clear");
+        Check(!Frame(idle, new(90, 16, 30, 8)).Any(b => b != 0) &&
+            !Frame(idle, new(46, 28, 12, 26)).Any(b => b != 0) &&
+            !Frame(idle, new(152, 28, 12, 26)).Any(b => b != 0), "Bass leaves the space between ears and the pill ends clear");
+        var eyes = new Int32Rect(152, 30, 44, 22);
+        var silent = Frame(music, eyes);
+        if (eq.Tick(null, .8, true, .5, .04)) bass.InvalidateVisual();
+        Check(!silent.SequenceEqual(Frame(music, eyes)), "Bass uses current EQ levels");
+        bass.Activity = true;
+        Check(!Frame(music, eyes).Any(b => b != 0), "activity ring replaces the face without resizing the island");
+        bass.Activity = false;
+        Check(Frame(music, eyes).Any(b => b != 0), "Bass returns when the activity ends");
+    }
+
     static void Pages(bool render)
     {
         var app = new Application();
+        BassFrames();
         var window = new MainWindow();
         window.ModesPage.Refresh(false);
         List<AudioService.Channel> channels = [new(null, "Общая громкость", 100, false),
