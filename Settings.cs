@@ -39,19 +39,14 @@ enum PointerLyricShape
     Line,
 }
 
-enum Hover
-{
-    Disc,
-    Magnet,
-    Flow,
-}
-
 enum SeekHover
 {
     Magnifier,
     Lift,
     Wave,
 }
+
+enum IslandMode { Normal, Game, Economy }
 
 static class Settings
 {
@@ -63,6 +58,11 @@ static class Settings
     static bool _network = ReadSwitch(nameof(Network)), _hideFullscreen = ReadSwitch(nameof(HideFullscreen));
     static bool _rim = ReadSwitch(nameof(Rim)), _appVolume = ReadSwitch(nameof(AppVolume));
     static bool _appSpectrum = ReadSwitch(nameof(AppSpectrum));
+    static bool _autoHide = ReadSwitch(nameof(AutoHide), false);
+    static IslandMode _mode = ResolveMode(Read(nameof(Mode), -1),
+        ReadSwitch(nameof(GameMode), false), ReadSwitch(nameof(Economy), false));
+    static bool _activities = ReadSwitch(nameof(Activities), false);
+    static string _monitor = Read(nameof(Monitor), "");
     static bool _weather = ReadSwitch(nameof(Weather));
     static bool _pointerLyric = ReadSwitch(nameof(PointerLyric), false);
     static bool _lyricParting = ReadSwitch(nameof(LyricParting));
@@ -74,11 +74,41 @@ static class Settings
     static Backdrop _backdrop = (Backdrop)Math.Clamp(Read(nameof(Backdrop), 0), 0, (int)Backdrop.MatrixAndStars);
     static LyricChange _lyricChange = (LyricChange)Math.Clamp(Read(nameof(LyricChange), (int)LyricChange.Wave), 0, (int)LyricChange.Drum);
     static LyricSource _lyricSources = Known((LyricSource)Read(nameof(LyricSources), (int)LyricSource.Usual));
-    static Hover _hover = (Hover)Math.Clamp(Read(nameof(Hover), 0), 0, (int)Hover.Flow);
     static SeekHover _seekHover = (SeekHover)Math.Clamp(Read(nameof(SeekHover), 0), 0, (int)SeekHover.Wave);
     static int _scale = Math.Clamp(Read(nameof(Scale), DefaultScale), MinScale, MaxScale);
     static int _gap = Math.Clamp(Read(nameof(Gap), DefaultGap), 0, MaxGap);
     static int _accent = Read(nameof(Accent), 0);
+
+    public static bool AutoHide
+    {
+        get => _autoHide;
+        set => Write(nameof(AutoHide), _autoHide = value);
+    }
+
+    internal static IslandMode ResolveMode(int saved, bool game, bool economy) =>
+        Enum.IsDefined((IslandMode)saved) ? (IslandMode)saved :
+        game ? IslandMode.Game : economy ? IslandMode.Economy : IslandMode.Normal;
+
+    public static IslandMode Mode
+    {
+        get => _mode;
+        set => Write(nameof(Mode), (int)(_mode = value));
+    }
+
+    public static bool GameMode => Mode == IslandMode.Game;
+    public static bool Economy => Mode == IslandMode.Economy;
+
+    public static bool Activities
+    {
+        get => _activities;
+        set => Write(nameof(Activities), _activities = value);
+    }
+
+    public static string Monitor
+    {
+        get => _monitor;
+        set => Write(nameof(Monitor), _monitor = value, RegistryValueKind.String);
+    }
 
     public static bool Dots
     {
@@ -114,12 +144,6 @@ static class Settings
     {
         get => _lyricSources;
         set => Write(nameof(LyricSources), (int)(_lyricSources = Known(value)));
-    }
-
-    public static Hover Hover
-    {
-        get => _hover;
-        set => Write(nameof(Hover), (int)(_hover = value));
     }
 
     public static SeekHover SeekHover

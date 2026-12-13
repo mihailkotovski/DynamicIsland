@@ -21,11 +21,9 @@ public partial class MainWindow
     const double PlayerLyricsHeight = 74;
     const double PlayerLineGap = 4;
     const double UnsungLineOpacity = 0.4;
-    const double UnsungLineScale = 0.94;
     const double UnsungLineBlur = 1.5;
     const double UnsungPartOpacity = 0.6;
     const double MaxLineFillSeconds = 8, MinLineFillSeconds = 0.3;
-    const double LineScrollStagger = 0.04;
     const int VisibleLineRange = 4, BlurredLineRange = 2;
     static readonly TimeSpan LyricLead = TimeSpan.FromMilliseconds(200);
 
@@ -33,7 +31,7 @@ public partial class MainWindow
     {
         public Lyric Row { get; } = row;
         public double Middle { get; } = middle;
-        public Spring Y { get; } = new(0, 170, 22);
+        public Spring Y { get; } = LyricMotion.ScrollSpring();
         public double DueAt { get; set; }
     }
 
@@ -71,16 +69,43 @@ public partial class MainWindow
         LyricMaskOut.Offset = 1 - LyricFadeEdge / width;
     }
 
-    static int LineAt(LyricsService.Line[] lines, TimeSpan time)
+    internal static int LineAt(LyricsService.Line[] lines, TimeSpan time)
     {
-        int index = lines.Length - 1;
-        while (index >= 0 && lines[index].Time > time) index--;
-        return index;
+        int low = 0, high = lines.Length;
+        while (low < high)
+        {
+            int mid = (low + high) / 2;
+            if (lines[mid].Time <= time) low = mid + 1;
+            else high = mid;
+        }
+        return low - 1;
+    }
+
+    void Karaoke_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (_view != View.MediaBig || _playerLines.Length == 0) return;
+        e.Handled = true;
+        _pressed = false;
+        ShowPanel(Panel.Karaoke);
+    }
+
+    void UpdateKaraoke()
+    {
+        var lines = _lyrics.LinesFor(_media.Duration);
+        TimeSpan at = LyricTime;
+        KaraokePage.Update(_media.Name, _media.Seekable && _media.Duration > TimeSpan.Zero, _lyrics.IsPending,
+            _media.Duration, at, LineAt(lines, at), lines);
+        if (_media.IsPlaying && !IsConcealed && lines.Length > 0) _seekLoop.Start();
     }
 
     void UpdateLyric(bool snap = false)
     {
-        if (_view == View.MediaBig) UpdatePlayerLyrics(snap);
+        if (_view == View.Karaoke) UpdateKaraoke();
+        if (_view == View.MediaBig)
+        {
+            UpdatePlayerLyrics(snap);
+            RefreshSeek();
+        }
         if (_view != View.Media) return;
 
         LyricsService.Line[] lines = _lyrics.LinesFor(_media.Duration);
@@ -158,6 +183,7 @@ public partial class MainWindow
             snap = true;
         }
 
+        PlayerLyricBox.IsHitTestVisible = lines.Length > 0;
         bool room = lines.Length > 0 || (_playerHasLyricRoom && _lyrics.IsPending);
         if (room != _playerHasLyricRoom)
         {
@@ -171,12 +197,13 @@ public partial class MainWindow
         int index = LineAt(lines, LyricTime);
         if (index == _playerIndex && !snap) return;
 
-        Duration fade = Ms(snap ? 0 : 300);
+        Duration fade = Ms(snap ? 0 : LyricMotion.FadeMs);
         int was = _playerIndex;
         _playerIndex = index;
         for (int i = 0; i < _playerRows.Length; i++)
         {
             Lyric row = _playerRows[i].Row;
+            if (Math.Abs(i - Math.Max(index, 0)) > VisibleLineRange) row.ReleaseParting();
             if (i == index || i == was) HighlightLine(row, i == index, fade);
             if (i != index && Math.Abs(i - index) <= BlurredLineRange && Settings.LyricEffects) BlurLine(row, UnsungLineBlur, fade);
             else if (i == index) BlurLine(row, 0, fade);
@@ -191,9 +218,9 @@ public partial class MainWindow
     void ScrollPlayerLyrics(double to, int was, int index, bool snap)
     {
         bool up = to <= _playerScroll;
-        int lead = index + (up ? -1 : 1);
         double now = _clock.Elapsed.TotalSeconds;
         _playerScroll = to;
+        _seekLoop.Start();
         StirLyrics();
         for (int i = 0; i < _playerRows.Length; i++)
         {
@@ -205,8 +232,7 @@ public partial class MainWindow
                 LineOffsetOf(line.Row).Y = to;
                 continue;
             }
-            int behind = Math.Clamp(up ? i - lead : lead - i, 0, VisibleLineRange + 1);
-            line.DueAt = now + behind * LineScrollStagger;
+            line.DueAt = now + LyricMotion.Delay(i, index, up);
             _playerScrolling = true;
         }
     }
@@ -238,18 +264,17 @@ public partial class MainWindow
 
     bool AdvanceLyricParting(double dt)
     {
-        bool parting = _hovered && Settings.LyricParting;
+        bool parting = !Settings.GameMode && _hovered && Settings.LyricParting;
         bool overPlayer = parting && _view == View.MediaBig, overCompact = parting && _view == View.Media;
         bool moving = overPlayer && _playerScrolling;
         int sung = Math.Max(_playerIndex, 0);
-        for (int i = 0; i < _playerRows.Length; i++)
+        for (int i = Math.Max(0, sung - VisibleLineRange); i <= sung + VisibleLineRange && i < _playerRows.Length; i++)
         {
-            if (Math.Abs(i - sung) > VisibleLineRange) continue;
             Lyric row = _playerRows[i].Row;
             moving |= row.Part(overPlayer ? Mouse.GetPosition(row) : null, dt);
         }
-        foreach (CompactLyric line in new[] { LyricA, LyricB })
-            moving |= line.Part(overCompact && line == _lyricBlock ? Mouse.GetPosition(line) : null, dt);
+        moving |= LyricA.Part(overCompact && LyricA == _lyricBlock ? Mouse.GetPosition(LyricA) : null, dt);
+        moving |= LyricB.Part(overCompact && LyricB == _lyricBlock ? Mouse.GetPosition(LyricB) : null, dt);
         return moving;
     }
 
@@ -273,6 +298,17 @@ public partial class MainWindow
         PlayerLyricWait.BeginAnimation(OpacityProperty, fade);
     }
 
+    void ReleasePlayerLyrics()
+    {
+        _playerIndex = -1;
+        _playerLines = _seekLinesFrom = [];
+        _playerRows = [];
+        _playerScrolling = false;
+        PlayerLyricLines.Children.Clear();
+        SeekLines.SetLines([], []);
+        SyncSeekStyle(false);
+    }
+
     void RebuildPlayerLyrics()
     {
         _playerIndex = -1;
@@ -286,7 +322,7 @@ public partial class MainWindow
         _playerRows = new PlayerLine[lines.Length];
         _playerScrolling = false;
 
-        double width = PlayerLyricBox.Width, top = 0, size = Settings.LyricEffects ? UnsungLineScale : 1;
+        double width = PlayerLyricBox.Width, top = 0, size = LyricMotion.RestScale;
         for (int i = 0; i < lines.Length; i++)
         {
             var row = new Lyric(lines[i].Text)
@@ -304,16 +340,8 @@ public partial class MainWindow
         }
     }
 
-    void HighlightLine(Lyric row, bool sung, Duration time)
-    {
-        bool effects = Settings.LyricEffects;
-        row.BeginAnimation(OpacityProperty, new DoubleAnimation(sung ? 1 : UnsungLineOpacity, time));
-        row.BeginAnimation(Lyric.UnsungProperty, new DoubleAnimation(sung && effects ? UnsungPartOpacity : 1, time));
-        LineScaleOf(row).AnimateScale(new DoubleAnimation(sung || !effects ? 1 : UnsungLineScale, time)
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        });
-    }
+    static void HighlightLine(Lyric row, bool sung, Duration time) =>
+        LyricMotion.Highlight(row, LineScaleOf(row), sung, time, UnsungLineOpacity, Settings.LyricEffects ? UnsungPartOpacity : 1);
 
     void BlurLine(Lyric row, double radius, Duration time)
     {

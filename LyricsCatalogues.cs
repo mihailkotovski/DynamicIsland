@@ -39,27 +39,28 @@ sealed partial class LyricsService
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
     static readonly Regex Markup = new(@"<[^>]+>", RegexOptions.Compiled);
 
-    static Task<Candidate[]> FromDeezer(string title, string artist)
+    Task<Candidate[]> FromDeezer(string title, string artist, CancellationToken token)
     {
         Task<string>? pass = null;
-        return FromCatalogue(title, artist, SearchDeezer, async hit => await DeezerLyric(hit, await (pass ??= DeezerPass())));
+        return FromCatalogue(title, artist, token, SearchDeezer, async (hit, ct) => await DeezerLyric(hit, await (pass ??= DeezerPass(ct)), ct));
     }
 
-    static Task<Candidate[]> FromNetEase(string title, string artist) => FromCatalogue(title, artist, SearchNetEase, NetEaseLyric);
+    Task<Candidate[]> FromNetEase(string title, string artist, CancellationToken token) => FromCatalogue(title, artist, token, SearchNetEase, NetEaseLyric);
 
-    static Task<Candidate[]> FromQqMusic(string title, string artist) => FromCatalogue(title, artist, SearchQqMusic, QqMusicLyric);
+    Task<Candidate[]> FromQqMusic(string title, string artist, CancellationToken token) => FromCatalogue(title, artist, token, SearchQqMusic, QqMusicLyric);
 
-    static Task<Candidate[]> FromKugou(string title, string artist) => FromCatalogue(title, artist, SearchKugou, KugouLyric);
+    Task<Candidate[]> FromKugou(string title, string artist, CancellationToken token) => FromCatalogue(title, artist, token, SearchKugou, KugouLyric);
 
-    static Task<Candidate[]> FromPaxsenix(string title, string artist) => FromCatalogue(title, artist, SearchApple, PaxsenixLyric);
+    Task<Candidate[]> FromPaxsenix(string title, string artist, CancellationToken token) => FromCatalogue(title, artist, token, SearchApple, PaxsenixLyric);
 
-    static async Task<Candidate[]> FromCatalogue(string title, string artist, Func<string, Task<Hit[]>> search, Func<Hit, Task<string>> lyric)
+    static async Task<Candidate[]> FromCatalogue(string title, string artist, CancellationToken token,
+        Func<string, CancellationToken, Task<Hit[]>> search, Func<Hit, CancellationToken, Task<string>> lyric)
     {
         foreach (Guess guess in Guesses(title, artist))
         {
-            Hit[] hits = await search(Uri.EscapeDataString(guess.By + " " + guess.Song));
+            Hit[] hits = await search(Uri.EscapeDataString(guess.By + " " + guess.Song), token);
             Hit[] fitting = hits.Where(hit => Fits(hit, guess)).Take(VersionsPerCatalogue).ToArray();
-            Candidate?[] found = await Task.WhenAll(fitting.Select(async hit => Timed(WithoutCredits(await lyric(hit), hit), hit.Duration)));
+            Candidate?[] found = await Task.WhenAll(fitting.Select(async hit => Timed(WithoutCredits(await lyric(hit, token), hit), hit.Duration)));
             Candidate[] usable = found.OfType<Candidate>().Where(candidate => candidate.Lines.Length >= FewestLines).ToArray();
             if (usable.Length > 0) return usable;
         }
@@ -99,92 +100,92 @@ sealed partial class LyricsService
         }));
     }
 
-    static async Task<Hit[]> SearchDeezer(string query)
+    async Task<Hit[]> SearchDeezer(string query, CancellationToken token)
     {
-        using JsonDocument? json = await AskAsync(DeezerSearchUrl + query, DeezerSite);
+        using JsonDocument? json = await AskAsync(token, DeezerSearchUrl + query, DeezerSite);
         return Items(json, "data")
             .Select(song => new Hit(Text(song, "id"), Text(song, "title"),
                 song.TryGetProperty("artist", out JsonElement by) ? [Text(by, "name")] : [], Number(song, "duration")))
             .ToArray();
     }
 
-    static async Task<string> DeezerPass()
+    async Task<string> DeezerPass(CancellationToken token)
     {
-        using JsonDocument? json = await AskAsync(DeezerPassUrl, DeezerSite);
+        using JsonDocument? json = await AskAsync(token, DeezerPassUrl, DeezerSite);
         return json == null ? "" : Text(json.RootElement, "jwt");
     }
 
-    static async Task<string> DeezerLyric(Hit hit, string pass)
+    async Task<string> DeezerLyric(Hit hit, string pass, CancellationToken token)
     {
         if (pass.Length == 0) return "";
 
         string body = JsonSerializer.Serialize(new { operationName = "TrackLyrics", variables = new { trackId = hit.Id }, query = DeezerLyricQuery });
-        using JsonDocument? json = await AskAsync(DeezerLyricUrl, DeezerSite, pass, body);
+        using JsonDocument? json = await AskAsync(token, DeezerLyricUrl, DeezerSite, pass, body);
         return string.Join('\n', Items(json, "data", "track", "lyrics", "synchronizedLines").Select(line => Text(line, "lrcTimestamp") + Text(line, "line")));
     }
 
-    static async Task<Hit[]> SearchNetEase(string query)
+    async Task<Hit[]> SearchNetEase(string query, CancellationToken token)
     {
-        using JsonDocument? json = await AskAsync(NetEaseSearchUrl + query, NetEaseSite);
+        using JsonDocument? json = await AskAsync(token, NetEaseSearchUrl + query, NetEaseSite);
         return Items(json, "result", "songs")
             .Select(song => new Hit(Text(song, "id"), Text(song, "name"), Items(song, "ar").Select(by => Text(by, "name")).ToArray(),
                 Number(song, "dt") / MillisecondsPerSecond))
             .ToArray();
     }
 
-    static async Task<string> NetEaseLyric(Hit hit)
+    async Task<string> NetEaseLyric(Hit hit, CancellationToken token)
     {
-        using JsonDocument? json = await AskAsync(NetEaseLyricUrl + hit.Id, NetEaseSite);
+        using JsonDocument? json = await AskAsync(token, NetEaseLyricUrl + hit.Id, NetEaseSite);
         return json != null && json.RootElement.TryGetProperty("lrc", out JsonElement lrc) ? Text(lrc, "lyric") : "";
     }
 
-    static async Task<Hit[]> SearchQqMusic(string query)
+    async Task<Hit[]> SearchQqMusic(string query, CancellationToken token)
     {
-        using JsonDocument? json = await AskAsync(QqMusicSearchUrl + query, QqMusicSite);
+        using JsonDocument? json = await AskAsync(token, QqMusicSearchUrl + query, QqMusicSite);
         return Items(json, "data", "song", "list")
             .Select(song => new Hit(Text(song, "songmid"), Text(song, "songname"), Items(song, "singer").Select(by => Text(by, "name")).ToArray(),
                 Number(song, "interval")))
             .ToArray();
     }
 
-    static async Task<string> QqMusicLyric(Hit hit)
+    async Task<string> QqMusicLyric(Hit hit, CancellationToken token)
     {
-        using JsonDocument? json = await AskAsync(QqMusicLyricUrl + hit.Id, QqMusicSite);
+        using JsonDocument? json = await AskAsync(token, QqMusicLyricUrl + hit.Id, QqMusicSite);
         return json == null ? "" : WebUtility.HtmlDecode(Decoded(Text(json.RootElement, "lyric")));
     }
 
-    static async Task<Hit[]> SearchKugou(string query)
+    async Task<Hit[]> SearchKugou(string query, CancellationToken token)
     {
-        using JsonDocument? json = await AskAsync(KugouSearchUrl + query, KugouSite);
+        using JsonDocument? json = await AskAsync(token, KugouSearchUrl + query, KugouSite);
         return Items(json, "data", "lists")
             .Select(song => new Hit(Text(song, "FileHash"), Markup.Replace(Text(song, "SongName"), ""),
                 Markup.Replace(Text(song, "SingerName"), "").Split(KugouArtistSeparator), Number(song, "Duration")))
             .ToArray();
     }
 
-    static async Task<string> KugouLyric(Hit hit)
+    async Task<string> KugouLyric(Hit hit, CancellationToken token)
     {
-        using JsonDocument? versions = await AskAsync(KugouLyricSearchUrl + hit.Id, KugouSite);
+        using JsonDocument? versions = await AskAsync(token, KugouLyricSearchUrl + hit.Id, KugouSite);
         JsonElement version = Items(versions, "candidates").FirstOrDefault();
         if (version.ValueKind != JsonValueKind.Object) return "";
 
         string address = KugouLyricUrl + Uri.EscapeDataString(Text(version, "id")) + "&accesskey=" + Uri.EscapeDataString(Text(version, "accesskey"));
-        using JsonDocument? json = await AskAsync(address, KugouSite);
+        using JsonDocument? json = await AskAsync(token, address, KugouSite);
         return json == null ? "" : Decoded(Text(json.RootElement, "content"));
     }
 
-    static async Task<Hit[]> SearchApple(string query)
+    async Task<Hit[]> SearchApple(string query, CancellationToken token)
     {
-        using JsonDocument? json = await AskAsync(AppleSearchUrl + query);
+        using JsonDocument? json = await AskAsync(token, AppleSearchUrl + query);
         return Items(json, "results")
             .Select(song => new Hit(Text(song, "trackId"), Text(song, "trackName"), [Text(song, "artistName")],
                 Number(song, "trackTimeMillis") / MillisecondsPerSecond))
             .ToArray();
     }
 
-    static async Task<string> PaxsenixLyric(Hit hit)
+    async Task<string> PaxsenixLyric(Hit hit, CancellationToken token)
     {
-        using JsonDocument? json = await AskAsync(PaxsenixLyricUrl + hit.Id);
+        using JsonDocument? json = await AskAsync(token, PaxsenixLyricUrl + hit.Id);
         return json == null ? "" : Text(json.RootElement, "lrc");
     }
 

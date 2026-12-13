@@ -40,6 +40,8 @@ public sealed class Toggle : FrameworkElement
         Loaded += (_, _) => AttachToRow();
     }
 
+    internal double ThumbPosition => _share.Value;
+
     public void Set(bool on, bool animate)
     {
         _on = on;

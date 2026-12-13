@@ -15,7 +15,7 @@ public partial class MainWindow
     void Notify(Glyph icon, SolidColorBrush tint, string title, string text, double seconds = NoticeSeconds, bool force = false, Glyph? from = null, bool warn = false,
         Action? open = null)
     {
-        if (_ringing && !force) return;
+        if (!CanInterrupt(_ringing, Settings.GameMode, force, icon == Glyph.Bell)) return;
 
         bool shown = _view == View.Notice;
         Color color = tint.Color;

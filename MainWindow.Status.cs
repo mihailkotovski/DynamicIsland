@@ -29,9 +29,14 @@ public partial class MainWindow
     Guid _headsetId;
     bool? _doNotDisturb;
 
+    DateTime _minute;
+
     void UpdateClock()
     {
         DateTime now = DateTime.Now;
+        DateTime minute = now.Date.AddMinutes(now.Hour * 60 + now.Minute);
+        if (_minute == minute) return;
+        _minute = minute;
         IdleClock.Text = BigClock.Text = now.ToString("HH:mm");
         BigDate.Text = now.ToString("dddd, d MMMM", Russian);
     }

@@ -1,9 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Tests/**</DefaultItemExcludes>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
-    <Version>1.28.0</Version>
+    <Version>1.29.1</Version>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
@@ -37,6 +38,7 @@
         </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="DynamicIsland.Tests" />
     <Resource Include="Fonts\*.otf;Fonts\*.ttf" />
     <Resource Include="Gadgets\*.png" />
   </ItemGroup>

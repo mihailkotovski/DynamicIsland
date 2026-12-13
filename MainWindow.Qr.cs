@@ -64,7 +64,7 @@ public partial class MainWindow
         {
             _pickingArea = false;
             _focusSettlesAt = DateTime.UtcNow + FocusSettleTime;
-            EndTransient();
+            if (!_ringing) EndTransient();
         }
         if (picker.Picked != null) await Task.Delay(PickerHideTime);
         return picker.Picked;

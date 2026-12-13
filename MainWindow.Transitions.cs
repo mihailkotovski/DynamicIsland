@@ -24,7 +24,12 @@ public partial class MainWindow
 
     static bool IsHidden(FrameworkElement view) => view.Visibility != Visibility.Visible || view.Opacity < BarelyVisible;
 
-    static UIElementCollection? RowsOf(FrameworkElement view) => view is Grid { Children: [StackPanel list] } ? list.Children : null;
+    static UIElementCollection? RowsOf(FrameworkElement view) => view switch
+    {
+        Grid { Children: [StackPanel list] } => list.Children,
+        UserControl { Content: RowList list } => list.Children,
+        _ => null,
+    };
 
     bool IsCurrent(FrameworkElement view) => view == Shared ? MediaSpots.ContainsKey(_view) : _views[_view] == view;
 
@@ -109,6 +114,8 @@ public partial class MainWindow
             if (IsCurrent(view)) return;
             view.Visibility = Visibility.Collapsed;
             view.Effect = null;
+            if (view == MediaBigView) ReleasePlayerLyrics();
+            if (view == KaraokePage) KaraokePage.ReleaseRows();
         };
         view.BeginAnimation(OpacityProperty, fade);
     }

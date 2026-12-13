@@ -1,0 +1,34 @@
+<UserControl x:Class="DynamicIsland.ActivityIndicator"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:DynamicIsland" IsHitTestVisible="False">
+    <Viewbox>
+        <Grid Width="22" Height="22">
+            <local:Ring x:Name="Progress" Progress="0" Stroke="{DynamicResource Green}"/>
+            <Grid x:Name="Download" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="ArrowScale"/>
+                </Grid.RenderTransform>
+                <Path Data="M 3,15 V 17 Q 3,19 5,19 H 17 Q 19,19 19,17 V 15"
+                      Stroke="{DynamicResource Green}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                    <Path.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="TrayStretch" CenterX="11" CenterY="19"/>
+                            <TranslateTransform x:Name="TrayMove"/>
+                        </TransformGroup>
+                    </Path.RenderTransform>
+                </Path>
+                <Path x:Name="Arrow" Data="M 11,3 V 14 M 6,9 L 11,14 L 16,9"
+                      Stroke="{DynamicResource Green}" StrokeThickness="2.4" StrokeLineJoin="Round"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                    <Path.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="ArrowStretch" CenterX="11" CenterY="14"/>
+                            <TranslateTransform x:Name="ArrowMove"/>
+                        </TransformGroup>
+                    </Path.RenderTransform>
+                </Path>
+            </Grid>
+        </Grid>
+    </Viewbox>
+</UserControl>

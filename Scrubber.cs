@@ -40,11 +40,35 @@ public sealed class Scrubber : FrameworkElement
 
     public double Minimum { get; set; }
 
-    public double Maximum { get; set; } = 1;
+    double _maximum = 1;
+    public double Maximum
+    {
+        get => _maximum;
+        set
+        {
+            _maximum = value;
+            Set(Value, false);
+        }
+    }
+
+    internal double ThumbPosition => _share.Value;
 
     public double Step { get; set; } = 1;
 
     public double Value { get; private set; }
+
+    public static readonly DependencyProperty LevelProperty = DependencyProperty.Register(
+        nameof(Level), typeof(double), typeof(Scrubber), new PropertyMetadata(0d, (sender, e) =>
+        {
+            var slider = (Scrubber)sender;
+            if (!slider._dragging) slider.Set((double)e.NewValue, false);
+        }));
+
+    public double Level
+    {
+        get => (double)GetValue(LevelProperty);
+        set => SetValue(LevelProperty, value);
+    }
 
     public void Set(double value, bool animate)
     {

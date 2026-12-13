@@ -50,7 +50,7 @@ public sealed class LineBar : FrameworkElement
     bool _columnsStale = true;
     SeekHover _hover = SeekHover.Magnifier;
     double _time, _lastX;
-    bool _pointed, _swollen;
+    bool _pointed, _swollen, _moving;
     int _pointedColumn = -1;
     string _tipText = "";
 
@@ -90,6 +90,8 @@ public sealed class LineBar : FrameworkElement
     {
         _starts = starts;
         _texts = texts;
+        _columns.Clear();
+        _tipText = "";
         _columnsStale = true;
         InvalidateVisual();
     }
@@ -103,13 +105,16 @@ public sealed class LineBar : FrameworkElement
         return nearest;
     }
 
-    internal void Advance(double dt, double? pointer, SeekHover hover)
+    internal bool Advance(double dt, double? pointer, SeekHover hover)
     {
         double width = ActualWidth;
-        if (width <= 0) return;
+        if (width <= 0) return false;
 
-        if (_columnsStale || width != _columnsWidth) BuildColumns(width);
         if (Solid && hover == SeekHover.Lift) hover = SeekHover.Magnifier;
+        bool pointed = pointer.HasValue;
+        double x = Math.Clamp(pointer ?? _lastX, 0, width);
+        if (_columnsStale || width != _columnsWidth) BuildColumns(width);
+        else if (!_moving && pointed == _pointed && x == _lastX && hover == _hover) return false;
         if (hover != _hover)
         {
             _hover = hover;
@@ -123,20 +128,19 @@ public sealed class LineBar : FrameworkElement
         }
 
         _time += dt;
-        bool pointed = pointer.HasValue;
-        double x = Math.Clamp(pointer ?? _lastX, 0, width);
         if (pointed != _pointed)
         {
             _pointed = pointed;
-            _ripples.Add(new Ripple(_time, x, pointed));
+            if (_hover == SeekHover.Wave) _ripples.Add(new Ripple(_time, x, pointed));
         }
-        if (pointed) _lastX = x;
+        _lastX = x;
         _pointedColumn = pointed ? ColumnAt(x) : -1;
 
+        bool moving = false;
         foreach (Column column in _columns)
         {
             column.Rise.Target = RiseFor(column, x);
-            column.Rise.Advance(dt);
+            moving |= column.Rise.Advance(dt);
         }
         ForgetPassedRipples(width);
 
@@ -150,14 +154,15 @@ public sealed class LineBar : FrameworkElement
         }
         _focus.Target = lifting ? 1 : 0;
         _tipShown.Target = text != null ? 1 : 0;
-        _focus.Advance(dt);
-        _tipShown.Advance(dt);
-        _tipX.Advance(dt);
+        moving |= _focus.Advance(dt) | _tipShown.Advance(dt) | _tipX.Advance(dt);
         InvalidateVisual();
+        _moving = moving || _ripples.Count > 0;
+        return _moving;
     }
 
     void BuildColumns(double width)
     {
+        _moving = true;
         _columns.Clear();
         _columnsWidth = width;
         _columnsStale = false;

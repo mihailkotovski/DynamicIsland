@@ -38,7 +38,8 @@ sealed class FrameLoop
     {
         long now = Stopwatch.GetTimestamp();
         double elapsed = Stopwatch.GetElapsedTime(_last, now).TotalSeconds;
-        if (elapsed <= 0 || elapsed < _shortestStep) return;
+        double minimum = Settings.GameMode || Settings.Economy ? Math.Max(0.031, _shortestStep) : _shortestStep;
+        if (elapsed <= 0 || elapsed < minimum) return;
 
         _last = now;
         if (!AdvanceSafely(Math.Min(elapsed, LongestStep))) Stop();

@@ -19,5 +19,10 @@ sealed class DelayedAction
         _timer.Start();
     }
 
+    public void Schedule(TimeSpan delay)
+    {
+        if (!_timer.IsEnabled) Start(delay);
+    }
+
     public void Cancel() => _timer.Stop();
 }

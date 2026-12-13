@@ -4,7 +4,7 @@ using System.Windows;
 
 namespace DynamicIsland;
 
-static class Native
+static partial class Native
 {
     public enum MediaKey { VolumeDown = 9, VolumeUp = 10, NextTrack = 11, PreviousTrack = 12 }
 
@@ -207,7 +207,7 @@ static class Native
 
         var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
         if (!GetMonitorInfo(MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST), ref info)) return false;
-        if ((info.dwFlags & MONITORINFOF_PRIMARY) == 0) return false;
+        if (MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST) != MonitorFromWindow(self, MONITOR_DEFAULTTONEAREST)) return false;
 
         RECT monitor = info.rcMonitor;
         return window.Left <= monitor.Left && window.Top <= monitor.Top && window.Right >= monitor.Right && window.Bottom >= monitor.Bottom;

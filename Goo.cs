@@ -98,7 +98,7 @@ public sealed class Goo : FrameworkElement
         DrawBody(dc, neck != null ? Union(body, neck) : body);
     }
 
-    public static Geometry Union(Geometry a, Geometry b) =>
+    static Geometry Union(Geometry a, Geometry b) =>
         Geometry.Combine(a, b, GeometryCombineMode.Union, null, Tolerance, ToleranceType.Absolute);
 
     void DrawBody(DrawingContext dc, Geometry body)
@@ -150,7 +150,7 @@ public sealed class Goo : FrameworkElement
         return c2.X > c1.X ? Neck(c1, _radius - RimWidth, c2, _bubble.Height / 2 - RimWidth, TearGap) : null;
     }
 
-    public static Geometry? Neck(Point c1, double r1, Point c2, double r2, double tearGap)
+    static Geometry? Neck(Point c1, double r1, Point c2, double r2, double tearGap)
     {
         Vector between = c2 - c1;
         double d = between.Length, gap = d - r1 - r2;

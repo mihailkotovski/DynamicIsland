@@ -9,439 +9,19 @@
         FontFamily="./Fonts/#SF Pro Text, SF Pro Text, Segoe UI Variable Display, Segoe UI" Foreground="White">
 
     <Window.Resources>
-        <SolidColorBrush x:Key="Dim" Color="#99FFFFFF"/>
-        <SolidColorBrush x:Key="Orange" Color="#FF9F0A"/>
-        <SolidColorBrush x:Key="Green" Color="#30D158"/>
-        <SolidColorBrush x:Key="Red" Color="#FF453A"/>
-        <SolidColorBrush x:Key="Indigo" Color="#7D7AFF"/>
-        <SolidColorBrush x:Key="Faint" Color="#66FFFFFF"/>
-
-        <FontFamily x:Key="Display">./Fonts/#SF Pro Display, SF Pro Display, Segoe UI Variable Display, Segoe UI</FontFamily>
-
-        <LinearGradientBrush x:Key="ArtPlaceholder" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#48484A" Offset="0"/>
-            <GradientStop Color="#1C1C1E" Offset="1"/>
-        </LinearGradientBrush>
-
-        <Style x:Key="IconButton" TargetType="Button">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Width" Value="44"/>
-            <Setter Property="Height" Value="44"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid Background="Transparent" RenderTransformOrigin="0.5,0.5">
-                            <Grid.RenderTransform>
-                                <ScaleTransform x:Name="Squish"/>
-                            </Grid.RenderTransform>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Squish" Storyboard.TargetProperty="ScaleX" To="0.82" Duration="0:0:0.08"/>
-                                            <DoubleAnimation Storyboard.TargetName="Squish" Storyboard.TargetProperty="ScaleY" To="0.82" Duration="0:0:0.08"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Squish" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.45">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <ElasticEase Oscillations="1" Springiness="5"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="Squish" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.45">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <ElasticEase Oscillations="1" Springiness="5"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="RowButton" TargetType="Button">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="FontSize" Value="13.5"/>
-            <Setter Property="Height" Value="40"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="Transparent" Padding="12,0">
-                            <ContentPresenter VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="Caption" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="10.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{StaticResource Faint}"/>
-        </Style>
-
-        <Style x:Key="BackButton" TargetType="Button" BasedOn="{StaticResource RowButton}">
-            <Setter Property="Height" Value="32"/>
-            <Setter Property="Margin" Value="0,0,0,2"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="Transparent" Padding="12,0">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <local:Icon Kind="Back" Width="10" Height="10" Fill="{StaticResource Faint}" VerticalAlignment="Center"/>
-                                <TextBlock Style="{StaticResource Caption}" Margin="6,0,0,0" VerticalAlignment="Center"
-                                           Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"/>
-                            </StackPanel>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="RowIcon" TargetType="local:Icon">
-            <Setter Property="Width" Value="17"/>
-            <Setter Property="Height" Value="17"/>
-            <Setter Property="Fill" Value="{StaticResource Dim}"/>
-            <Setter Property="HorizontalAlignment" Value="Left"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
-        <Style x:Key="RowLabel" TargetType="TextBlock">
-            <Setter Property="Margin" Value="29,0,0,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
-        <Style x:Key="RowChevron" TargetType="local:Icon">
-            <Setter Property="Kind" Value="Chevron"/>
-            <Setter Property="Width" Value="11"/>
-            <Setter Property="Height" Value="11"/>
-            <Setter Property="Fill" Value="{StaticResource Dim}"/>
-            <Setter Property="Margin" Value="0,1,0,0"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
-        <Style x:Key="RowSwitch" TargetType="local:Toggle">
-            <Setter Property="Width" Value="46"/>
-            <Setter Property="Height" Value="22"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-        </Style>
-
-        <local:ChipCorners x:Key="ChipCorners"/>
-
-        <Style x:Key="ChipButton" TargetType="Button">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Background" Value="#1FFFFFFF"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Height" Value="28"/>
-            <Setter Property="Margin" Value="2,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <Border CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ChipCorners}}" Background="{TemplateBinding Background}"/>
-                            <Border x:Name="Shine" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ChipCorners}}" Background="White" Opacity="0"/>
-                            <Border x:Name="Press" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ChipCorners}}" Background="White" Opacity="0"/>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Shine" Storyboard.TargetProperty="Opacity" To="0.1" Duration="0:0:0.12"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Shine" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.3"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="Opacity" To="0.13" Duration="0:0:0.08"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.3"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="PlainButton" TargetType="Button">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="Transparent">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="Swatch" TargetType="RadioButton">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Grid Width="24" Height="24" Background="Transparent">
-                            <Ellipse x:Name="Ring" Stroke="White" StrokeThickness="1.5" Opacity="0"/>
-                            <Ellipse Margin="5" Fill="{TemplateBinding Background}" RenderTransformOrigin="0.5,0.5">
-                                <Ellipse.RenderTransform>
-                                    <ScaleTransform x:Name="Swell"/>
-                                </Ellipse.RenderTransform>
-                            </Ellipse>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Swell" Storyboard.TargetProperty="ScaleX" To="1.18" Duration="0:0:0.12"/>
-                                            <DoubleAnimation Storyboard.TargetName="Swell" Storyboard.TargetProperty="ScaleY" To="1.18" Duration="0:0:0.12"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Swell" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.3"/>
-                                            <DoubleAnimation Storyboard.TargetName="Swell" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.3"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="RowSlider" TargetType="local:Scrubber">
-            <Setter Property="Width" Value="118"/>
-            <Setter Property="Height" Value="22"/>
-            <Setter Property="Margin" Value="0,0,48,0"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
-        <Style x:Key="RowSegments" TargetType="local:Segments">
-            <Setter Property="Height" Value="26"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-
-        <Style x:Key="SourceChip" TargetType="ToggleButton">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Height" Value="28"/>
-            <Setter Property="Margin" Value="3"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Foreground" Value="{StaticResource Dim}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Grid>
-                            <Border CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ChipCorners}}" Background="White" Opacity="0.08"/>
-                            <Border x:Name="Lit" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ChipCorners}}" Background="{StaticResource Green}" Opacity="0"/>
-                            <Border x:Name="Shine" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ChipCorners}}" Background="White" Opacity="0"/>
-                            <Border x:Name="Press" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ChipCorners}}" Background="White" Opacity="0"/>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter Property="Foreground" Value="White"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Lit" Storyboard.TargetProperty="Opacity" To="0.3" Duration="0:0:0.15"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Lit" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Shine" Storyboard.TargetProperty="Opacity" To="0.1" Duration="0:0:0.12"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Shine" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.3"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="Opacity" To="0.13" Duration="0:0:0.08"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.3"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="Tile" TargetType="RadioButton">
-            <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="3,0"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Foreground" Value="{StaticResource Dim}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Grid Background="Transparent" RenderTransformOrigin="0.5,0.5">
-                            <Grid.RenderTransform>
-                                <ScaleTransform x:Name="Squish"/>
-                            </Grid.RenderTransform>
-                            <Border x:Name="Plate" CornerRadius="11" Background="White" Opacity="0.08"/>
-                            <ContentPresenter Margin="3,3,3,21"/>
-                            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,5"/>
-                            <Border x:Name="Ring" CornerRadius="11" BorderBrush="White" BorderThickness="1.5" Opacity="0"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter Property="Foreground" Value="White"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Ring" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="Opacity" To="0.15" Duration="0:0:0.12"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="Opacity" To="0.08" Duration="0:0:0.3"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Squish" Storyboard.TargetProperty="ScaleX" To="0.94" Duration="0:0:0.08"/>
-                                            <DoubleAnimation Storyboard.TargetName="Squish" Storyboard.TargetProperty="ScaleY" To="0.94" Duration="0:0:0.08"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Squish" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.45">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <ElasticEase Oscillations="1" Springiness="5"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="Squish" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.45">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <ElasticEase Oscillations="1" Springiness="5"/>
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
+        <ResourceDictionary Source="IslandStyles.xaml"/>
     </Window.Resources>
 
+    <Grid>
+    <Border x:Name="EdgeZone" Width="114" Height="16" Background="#03000000" VerticalAlignment="Top"
+            Panel.ZIndex="1" Cursor="Hand" Visibility="Collapsed" Opacity="0"
+            MouseLeftButtonDown="Edge_Down" MouseMove="Edge_Move" MouseLeftButtonUp="Edge_Up"
+            LostMouseCapture="Edge_LostCapture" MouseRightButtonUp="Root_MouseRightButtonUp"
+            AllowDrop="True" DragEnter="Root_DragOver" DragOver="Root_DragOver" DragLeave="Root_DragLeave" Drop="Root_Drop">
+        <Border.RenderTransform><TranslateTransform x:Name="EdgeMove"/></Border.RenderTransform>
+        <Border x:Name="EdgeHandle" Width="84" Height="6" CornerRadius="3"
+                Background="#F0FFFFFF" BorderBrush="#C0000000" BorderThickness="1"/>
+    </Border>
     <Grid x:Name="Root" Width="620" Height="592" Opacity="0"
           HorizontalAlignment="Center" VerticalAlignment="Top" RenderTransformOrigin="0.5,0"
           MouseLeftButtonDown="Root_MouseLeftButtonDown" MouseLeftButtonUp="Root_MouseLeftButtonUp"
@@ -476,6 +56,25 @@
 
             <Grid x:Name="Host">
 
+                <local:MixerView x:Name="MixerPage" Width="380" Height="140" VerticalAlignment="Top"/>
+                <local:ModesView x:Name="ModesPage" Width="368" Height="320" VerticalAlignment="Top"/>
+                <local:KaraokeView x:Name="KaraokePage" Width="380" Height="400" VerticalAlignment="Top"/>
+                <local:ActivitiesView x:Name="ActivitiesPage" Width="360" Height="164" VerticalAlignment="Top"/>
+                <Grid x:Name="ActivityView" Width="242" Height="34" VerticalAlignment="Top">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="36"/>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <local:ActivityIndicator x:Name="LiveIndicator" Width="19" Height="19" Margin="5,0,0,0"/>
+                    <TextBlock x:Name="LiveName" Grid.Column="1" VerticalAlignment="Center" FontSize="13"
+                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="LiveMore" Grid.Column="2" Margin="4,0,0,0" VerticalAlignment="Center"
+                               FontSize="12" Foreground="{StaticResource Dim}"/>
+                    <TextBlock x:Name="LiveValue" Grid.Column="3" Margin="8,0,14,0" VerticalAlignment="Center"
+                               FontSize="12" Foreground="{StaticResource Green}"/>
+                </Grid>
                 <Grid x:Name="IdleView" Width="118" Height="34" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <local:Digits x:Name="IdleClock" Text="00:00" FontSize="13.5" FontWeight="SemiBold"
                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -649,7 +248,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Canvas x:Name="PlayerLyricBox" Width="340" Height="70" Margin="0,92,0,0" Opacity="0"
+                    <Canvas x:Name="PlayerLyricBox" Cursor="Hand" MouseLeftButtonUp="Karaoke_Click" ToolTip="Караоке" Width="340" Height="70" Margin="0,92,0,0" Opacity="0"
                             HorizontalAlignment="Center" VerticalAlignment="Top"
                             Background="Transparent" ClipToBounds="True" IsHitTestVisible="False">
                         <Canvas.OpacityMask>
@@ -683,8 +282,7 @@
                                       HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
 
-                    <local:Puddle HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8">
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8">
                         <Button Style="{StaticResource IconButton}" Click="Prev_Click">
                             <local:Skip x:Name="PrevIcon" Back="True"/>
                         </Button>
@@ -700,7 +298,6 @@
                             <local:Skip x:Name="NextIcon"/>
                         </Button>
                     </StackPanel>
-                    </local:Puddle>
 
                     <StackPanel x:Name="PlayerHeadset" Orientation="Horizontal" Height="52" Margin="0,0,20,8"
                                 HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"
@@ -761,8 +358,7 @@
                 </Grid>
 
                 <Grid x:Name="TimerBigView" Width="330" Height="92" HorizontalAlignment="Center" VerticalAlignment="Top">
-                    <local:Puddle HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
-                    <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
                         <Button Style="{StaticResource IconButton}" Width="50" Height="50" Click="TimerToggle_Click">
                             <Grid Width="50" Height="50">
                                 <local:Ring x:Name="BigRing" Thickness="3" RenderTransformOrigin="0.5,0.5"/>
@@ -784,7 +380,6 @@
                             </Grid>
                         </Button>
                     </StackPanel>
-                    </local:Puddle>
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,26,2">
                         <TextBlock x:Name="BigTimerLabel" Text="Таймер" FontSize="12"
                                    Opacity="0.8" HorizontalAlignment="Right"/>
@@ -794,26 +389,40 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid x:Name="TimerSetView" Width="300" Height="190" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="TimerSetView" Width="350" Height="190" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <StackPanel Margin="14,14,14,0">
                         <TextBlock Style="{StaticResource Caption}" Text="ТАЙМЕР" Margin="8,0,0,0"/>
-                        <local:Puddle Height="56">
-                            <Button Style="{StaticResource IconButton}" HorizontalAlignment="Left" Click="TimerLess_Click">
-                                <local:Icon Kind="Minus" Width="16" Height="16"/>
+                        <Grid Height="56">
+                            <Button x:Name="LessButton" Style="{StaticResource TimerStep}" HorizontalAlignment="Left" Click="TimerLess_Click">
+                                <local:Icon Kind="Minus" Width="18" Height="18"/>
                             </Button>
-                            <local:Digits x:Name="SetupText" Text="25:00" FontSize="38" FontWeight="SemiBold"
-                                          FontFamily="{StaticResource Display}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <Button Style="{StaticResource IconButton}" HorizontalAlignment="Right" Click="TimerMore_Click">
-                                <local:Icon Kind="Plus" Width="16" Height="16"/>
+                            <Grid Margin="44,0" ClipToBounds="True">
+                                <Grid.OpacityMask>
+                                    <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,56">
+                                        <GradientStop Offset="0" Color="Transparent"/>
+                                        <GradientStop Offset="0.22" Color="White"/>
+                                        <GradientStop Offset="0.8" Color="White"/>
+                                        <GradientStop Offset="1" Color="Transparent"/>
+                                    </LinearGradientBrush>
+                                </Grid.OpacityMask>
+                                <local:Digits x:Name="SetupText" Text="25:00" QuickRoll="True" FontSize="38" FontWeight="SemiBold"
+                                              FontFamily="{StaticResource Display}" SizeChanged="SetupText_SizeChanged"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <local:Digits.RenderTransform>
+                                        <TranslateTransform x:Name="SetupMove"/>
+                                    </local:Digits.RenderTransform>
+                                </local:Digits>
+                            </Grid>
+                            <Button x:Name="MoreButton" Style="{StaticResource TimerStep}" HorizontalAlignment="Right" Click="TimerMore_Click">
+                                <local:Icon Kind="Plus" Width="18" Height="18"/>
                             </Button>
-                        </local:Puddle>
-                        <UniformGrid Rows="1" Margin="0,4,0,0">
-                            <Button Style="{StaticResource ChipButton}" Tag="5" Content="5 мин" Click="TimerPreset_Click"/>
-                            <Button Style="{StaticResource ChipButton}" Tag="10" Content="10 мин" Click="TimerPreset_Click"/>
-                            <Button Style="{StaticResource ChipButton}" Tag="15" Content="15 мин" Click="TimerPreset_Click"/>
-                            <Button Style="{StaticResource ChipButton}" Tag="25" Content="25 мин" Click="TimerPreset_Click"/>
-                            <Button Style="{StaticResource ChipButton}" Tag="45" Content="45 мин" Click="TimerPreset_Click"/>
+                        </Grid>
+                        <UniformGrid x:Name="Presets" Rows="1" Margin="-1,4,-1,0">
+                            <Button Style="{StaticResource TimerButton}" Tag="5" Content="5 мин" Click="TimerPreset_Click"/>
+                            <Button Style="{StaticResource TimerButton}" Tag="10" Content="10 мин" Click="TimerPreset_Click"/>
+                            <Button Style="{StaticResource TimerButton}" Tag="15" Content="15 мин" Click="TimerPreset_Click"/>
+                            <Button Style="{StaticResource TimerButton}" Tag="25" Content="25 мин" Click="TimerPreset_Click"/>
+                            <Button Style="{StaticResource TimerButton}" Tag="45" Content="45 мин" Click="TimerPreset_Click"/>
                         </UniformGrid>
                         <Button Style="{StaticResource ChipButton}" Height="36" Margin="2,10,2,0" Content="Запустить"
                                 Background="{StaticResource Orange}" Foreground="Black" FontSize="13.5" FontWeight="SemiBold"
@@ -822,9 +431,8 @@
                 </Grid>
 
                 <Grid x:Name="RecordBigView" Width="340" Height="92" HorizontalAlignment="Center" VerticalAlignment="Top">
-                    <local:Puddle HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
-                    <StackPanel Orientation="Horizontal">
-                        <Button Style="{StaticResource IconButton}" Width="50" Height="50" local:Puddle.Tint="#FF453A" Click="RecordStop_Click">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
+                        <Button Style="{StaticResource IconButton}" Width="50" Height="50" Background="{StaticResource Red}" Click="RecordStop_Click">
                             <Grid Width="50" Height="50">
                                 <Ellipse Fill="{StaticResource Red}" Opacity="0.25"/>
                                 <Rectangle Width="16" Height="16" RadiusX="4" RadiusY="4" Fill="{StaticResource Red}"/>
@@ -843,7 +451,6 @@
                             </Grid>
                         </Button>
                     </StackPanel>
-                    </local:Puddle>
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,26,2">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Ellipse x:Name="RecordBigDot" Width="7" Height="7" Fill="{StaticResource Red}"
@@ -875,7 +482,7 @@
                     </Button>
                 </Grid>
 
-                <Grid x:Name="MenuView" Width="300" Height="368" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="MenuView" Width="300" Height="408" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <local:RowList Margin="10,14,10,0">
                         <TextBlock Style="{StaticResource Caption}" Text="DYNAMIC ISLAND" Margin="12,0,0,6"/>
                         <Button Style="{StaticResource RowButton}" Click="TimerRow_Click">
@@ -925,6 +532,13 @@
                                 <local:Icon Style="{StaticResource RowChevron}"/>
                             </Grid>
                         </Button>
+                        <Button Style="{StaticResource RowButton}" Click="Mixer_Click">
+                            <Grid>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Mixer"/>
+                                <TextBlock Style="{StaticResource RowLabel}" Text="Микшер звука"/>
+                                <local:Icon Style="{StaticResource RowChevron}"/>
+                            </Grid>
+                        </Button>
                         <Button Style="{StaticResource RowButton}" Click="SettingsRow_Click">
                             <Grid>
                                 <local:Icon Style="{StaticResource RowIcon}" Kind="Gear"/>
@@ -948,9 +562,16 @@
                     </local:RowList>
                 </Grid>
 
-                <Grid x:Name="SettingsView" Width="320" Height="414" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="SettingsView" Width="320" Height="494" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <local:RowList Margin="10,8,10,0">
                         <Button Style="{StaticResource BackButton}" Content="НАСТРОЙКИ" Click="SettingsBack_Click"/>
+                        <Button Style="{StaticResource RowButton}" Click="Modes_Click">
+                            <Grid>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Monitor"/>
+                                <TextBlock Style="{StaticResource RowLabel}" Text="Экран и режимы"/>
+                                <local:Icon Style="{StaticResource RowChevron}"/>
+                            </Grid>
+                        </Button>
                         <Button Style="{StaticResource RowButton}" Click="LyricsRow_Click">
                             <Grid>
                                 <local:Icon Style="{StaticResource RowIcon}" Kind="Quote"/>
@@ -959,6 +580,15 @@
                                     <TextBlock x:Name="LyricsState" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
                                     <local:Icon Style="{StaticResource RowChevron}" Margin="8,1,0,0"/>
                                 </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Button Style="{StaticResource RowButton}" Click="Activities_Click">
+                            <Grid>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Folder"/>
+                                <TextBlock Style="{StaticResource RowLabel}" Text="Текущие операции"/>
+                                <TextBlock x:Name="ActivityCount" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           Foreground="{StaticResource Dim}" Margin="0,0,20,0"/>
+                                <local:Icon Style="{StaticResource RowChevron}"/>
                             </Grid>
                         </Button>
                         <Button Style="{StaticResource RowButton}" Click="Rim_Click">
@@ -970,7 +600,7 @@
                         </Button>
                         <Button Style="{StaticResource RowButton}" Click="AppVolume_Click">
                             <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Mid"/>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Volume"/>
                                 <TextBlock Style="{StaticResource RowLabel}" Text="Громкость приложения"/>
                                 <local:Toggle x:Name="AppVolumeSwitch" Style="{StaticResource RowSwitch}"/>
                             </Grid>
@@ -985,7 +615,7 @@
                         </Button>
                         <Button Style="{StaticResource RowButton}" Click="Network_Click">
                             <Grid>
-                                <local:Icon Style="{StaticResource RowIcon}" Kind="Wifi"/>
+                                <local:Icon Style="{StaticResource RowIcon}" Kind="Bell"/>
                                 <TextBlock Style="{StaticResource RowLabel}" Text="Уведомления о сети"/>
                                 <local:Toggle x:Name="NetworkSwitch" Style="{StaticResource RowSwitch}"/>
                             </Grid>
@@ -1123,10 +753,10 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid x:Name="LookView" Width="352" Height="430" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="LookView" Width="352" Height="442" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <Border ClipToBounds="True">
                         <Border.OpacityMask>
-                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,430">
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop x:Name="LookEdgeTop" Color="Black" Offset="0"/>
                                 <GradientStop Color="Black" Offset="0.05"/>
                                 <GradientStop Color="Black" Offset="0.95"/>
@@ -1246,36 +876,9 @@
                                         </RadioButton>
                                     </UniformGrid>
                                 </Border>
-                                <Button Style="{StaticResource RowButton}" Click="HoverRow_Click">
-                                    <Grid>
-                                        <local:Icon Style="{StaticResource RowIcon}" Kind="Pointer"/>
-                                        <TextBlock Style="{StaticResource RowLabel}" Text="Наведение"/>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                            <TextBlock x:Name="HoverText" Foreground="{StaticResource Dim}" VerticalAlignment="Center"/>
-                                            <local:Icon x:Name="HoverChevron" Style="{StaticResource RowChevron}" Margin="8,1,0,0"
-                                                        RenderTransformOrigin="0.5,0.5">
-                                                <local:Icon.RenderTransform>
-                                                    <RotateTransform/>
-                                                </local:Icon.RenderTransform>
-                                            </local:Icon>
-                                        </StackPanel>
-                                    </Grid>
-                                </Button>
-                                <Border x:Name="HoverTiles" Height="0" Visibility="Collapsed" ClipToBounds="True">
-                                    <UniformGrid x:Name="HoverStrip" Rows="1" Height="64" Margin="6,2,6,0" VerticalAlignment="Top" Opacity="0">
-                                        <RadioButton Style="{StaticResource Tile}" Tag="Диск" Click="HoverTile_Click">
-                                            <local:HoverPreview Kind="Disc"/>
-                                        </RadioButton>
-                                        <RadioButton Style="{StaticResource Tile}" Tag="Магнит" Click="HoverTile_Click">
-                                            <local:HoverPreview Kind="Magnet"/>
-                                        </RadioButton>
-                                        <RadioButton Style="{StaticResource Tile}" Tag="Перетекание" Click="HoverTile_Click">
-                                            <local:HoverPreview Kind="Flow"/>
-                                        </RadioButton>
-                                    </UniformGrid>
-                                </Border>
-                                <Grid Height="40" Margin="12,0">
-                                    <local:Icon Style="{StaticResource RowIcon}" Kind="Drop"/>
+                                <Grid Height="40" Margin="12,0" Background="Transparent">
+                                    <local:Icon Style="{StaticResource RowIcon}" Kind="Drop"
+                                                MotionSource="{Binding RelativeSource={RelativeSource AncestorType=Grid}}"/>
                                     <TextBlock Style="{StaticResource RowLabel}" Text="Акцентный цвет" FontSize="13.5"/>
                                     <TextBlock x:Name="AccentText" FontSize="13.5" Foreground="{StaticResource Dim}"
                                                HorizontalAlignment="Right" VerticalAlignment="Center"/>
@@ -1411,7 +1014,8 @@
                         <Border Background="#1FFFFFFF" CornerRadius="12" Height="36" Margin="2,8,2,4" Cursor="IBeam"
                                 MouseLeftButtonDown="PlaceField_MouseLeftButtonDown">
                             <Grid Margin="12,0">
-                                <local:Icon Kind="Search" Width="15" Height="15" Fill="{StaticResource Dim}"
+                                <local:Icon Kind="Search" Width="16" Height="16" Fill="{StaticResource MenuInk}"
+                                            MotionSource="{Binding RelativeSource={RelativeSource AncestorType=Border}}"
                                             HorizontalAlignment="Left" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="PlaceHint" Text="Найти город" FontSize="13.5" Foreground="{StaticResource Faint}"
                                            Margin="27,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
@@ -1453,6 +1057,13 @@
                     </Border>
                     <local:Cover x:Name="Art" Radius="16"/>
                 </Grid>
+                <Border x:Name="ActivityHit" Width="28" Height="28" Background="Transparent" Visibility="Collapsed"
+                        Cursor="Hand" MouseLeftButtonDown="ActivityRing_Down" MouseLeftButtonUp="ActivityRing_Click">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="ActivityMove"/>
+                    </Border.RenderTransform>
+                    <local:ActivityIndicator x:Name="MediaIndicator" Width="19" Height="19"/>
+                </Border>
                 <local:Equalizer x:Name="Eq" Bars="8" Few="5" Width="21" Height="16" IsHitTestVisible="False">
                     <local:Equalizer.RenderTransform>
                         <TranslateTransform x:Name="EqMove"/>
@@ -1493,5 +1104,6 @@
                 </StackPanel>
             </Grid>
         </Border>
+    </Grid>
     </Grid>
 </Window>

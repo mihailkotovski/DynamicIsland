@@ -18,7 +18,7 @@ static class CoverPalette
     const double LiftedPeak = 235;
     const double Whitening = 0.18;
 
-    public static (ImageSource Art, Color[] Palette) Decode(MemoryStream data)
+    public static (ImageSource Art, Color[] Palette) Decode(Stream data)
     {
         var bitmap = new BitmapImage();
         bitmap.BeginInit();
