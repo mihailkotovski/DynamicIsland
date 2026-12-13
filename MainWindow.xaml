@@ -256,7 +256,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Canvas x:Name="PlayerLyricBox" Cursor="Hand" MouseLeftButtonUp="Karaoke_Click" ToolTip="Караоке" Width="340" Height="70" Margin="0,92,0,0" Opacity="0"
+                    <Canvas x:Name="PlayerLyricBox" Cursor="Hand" MouseLeftButtonUp="Karaoke_Click" AutomationProperties.HelpText="Караоке" Width="340" Height="70" Margin="0,92,0,0" Opacity="0"
                             HorizontalAlignment="Center" VerticalAlignment="Top"
                             Background="Transparent" ClipToBounds="True" IsHitTestVisible="False">
                         <Canvas.OpacityMask>

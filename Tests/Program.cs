@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -647,6 +648,8 @@ static class Program
         window.ShowActivities(tasks);
         Check(window.LiveName.Text == "Demo.zip" && window.LiveMore.Text == "+1" && window.LiveValue.Text == "126 МБ"
             && ReferenceEquals(window.MediaIndicator.DataContext, tasks[0]), "compact and media indicators share the leading download");
+        Check(window.PlayerLyricBox.ToolTip == null && AutomationProperties.GetHelpText(window.PlayerLyricBox) == "Караоке",
+            "karaoke help stays accessible without a hover popup");
         var lines = Enumerable.Range(0, 15).Select(i => new LyricsService.Line(TimeSpan.FromSeconds(i * 3), "Строка для проверки " + i)).ToArray();
         lines[0] = new(TimeSpan.Zero, "Swag, всё горит в пепле Blackberry slims'ов");
         window.KaraokePage.Update("Караоке", true, false, TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(1), 0, lines);
@@ -668,6 +671,8 @@ static class Program
             view.Arrange(new Rect(size));
             view.UpdateLayout();
             Check(view.ActualWidth == view.Width && view.ActualHeight == view.Height, view.Name + " layout");
+            Check(view.ToolTip == null && Descendants<FrameworkElement>(view).All(element => element.ToolTip == null),
+                view.Name + " has no hover tooltips");
             var icons = Descendants<Icon>(view).Where(icon => icon.Style == window.Resources["RowIcon"]
                 || icon.Kind == Glyph.Search).ToArray();
             if (icons.Length > 0)
@@ -684,7 +689,7 @@ static class Program
                 Check(rows.ActualHeight + rows.Margin.Top + rows.Margin.Bottom <= view.ActualHeight,
                     "appearance settings fit without scrolling when previews are closed");
                 var bassRow = Descendants<Button>(rows).Single(button => button.IsAncestorOf(window.BassSwitch));
-                Check(bassRow.ToolTip == null && !string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(bassRow)),
+                Check(bassRow.ToolTip == null && !string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(bassRow)),
                     "Bass help stays accessible without a hover popup");
             }
             if (view == window.TimerSetView) TimerSetup(window);
@@ -692,7 +697,7 @@ static class Program
             {
                 var sliders = Descendants<Scrubber>(view).ToArray();
                 Check(sliders.Select(slider => slider.ThumbPosition).SequenceEqual(channels.Select(c => c.Percent / 100d)), "mixer sliders reflect levels");
-                var buttons = Descendants<Button>(view).Where(b => b.ToolTip != null).ToArray();
+                var buttons = Descendants<Button>(view).Where(b => b.Style == window.Resources["PlainButton"]).ToArray();
                 Check(buttons.Select(b => b.Content).SequenceEqual(new object[] { Glyph.Loud, Glyph.Windows, Glyph.Rim, "D", "F", "M" }),
                     "mixer distinguishes master, system, island and apps without icons");
                 MixerHighlight(window.MixerPage, sliders, render);
@@ -719,6 +724,10 @@ static class Program
                 tasks[0] = tasks[0] with { Value = "128 МБ" };
                 window.ShowActivities(tasks);
                 view.UpdateLayout();
+                Check(window.ActivityHit.ToolTip == null && window.ActivityView.ToolTip == null &&
+                    AutomationProperties.GetHelpText(window.ActivityHit) == "Demo.zip · 128 МБ\nЗагрузка" &&
+                    AutomationProperties.GetHelpText(window.ActivityView) == AutomationProperties.GetHelpText(window.ActivityHit),
+                    "activity updates refresh accessible details without hover popups");
                 Check(Descendants<ActivityIndicator>(view).First() == download && download.ArrowMove.Y == start,
                     "size refresh keeps the arrow in motion");
                 download.Advance(.17);
@@ -770,6 +779,9 @@ static class Program
             }
             view.Visibility = Visibility.Collapsed;
         }
+        window.ShowActivities([]);
+        Check(AutomationProperties.GetHelpText(window.ActivityHit) == "" && AutomationProperties.GetHelpText(window.ActivityView) == "",
+            "finished activities clear accessible details");
         Check(menuKinds.Contains(Glyph.Gear) && menuKinds.Contains(Glyph.Search), "menu and search use motion icons");
         MenuIcons(menuKinds);
         static void Click(FrameworkElement page, string label)

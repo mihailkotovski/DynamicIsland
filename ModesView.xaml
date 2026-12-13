@@ -39,7 +39,7 @@
     </UserControl.Resources>
     <local:RowList x:Name="Rows" Margin="10,8,10,10">
         <Button Style="{DynamicResource BackButton}" Content="ЭКРАН И РЕЖИМЫ" Click="Back_Click"/>
-        <Button Style="{DynamicResource RowButton}" Click="Monitor_Click" ToolTip="Нажмите для смены экрана">
+        <Button Style="{DynamicResource RowButton}" Click="Monitor_Click" AutomationProperties.HelpText="Нажмите для смены экрана">
             <Grid>
                 <local:Icon Style="{DynamicResource RowIcon}" Kind="Monitor"/>
                 <TextBlock Style="{DynamicResource RowLabel}" Text="Монитор"/>
@@ -78,7 +78,7 @@
             </Grid>
         </RadioButton>
         <RadioButton Style="{StaticResource ModeRow}" Tag="{x:Static local:IslandMode.Game}" Click="Mode_Click"
-                     ToolTip="Таймер прозвонит. Стекло, эквалайзер, фон плеера и отслеживание операций отключены.">
+                     AutomationProperties.HelpText="Таймер прозвонит. Стекло, эквалайзер, фон плеера и отслеживание операций отключены.">
             <Grid>
                 <local:Icon Style="{DynamicResource RowIcon}" Kind="Moon"/>
                 <StackPanel Margin="29,0,0,0">
@@ -88,7 +88,7 @@
             </Grid>
         </RadioButton>
         <RadioButton Style="{StaticResource ModeRow}" Tag="{x:Static local:IslandMode.Economy}" Click="Mode_Click"
-                     ToolTip="Эквалайзер работает без анализа спектра. Прогресс операций обновляется реже.">
+                     AutomationProperties.HelpText="Эквалайзер работает без анализа спектра. Прогресс операций обновляется реже.">
             <Grid>
                 <local:Icon Style="{DynamicResource RowIcon}" Kind="Battery"/>
                 <StackPanel Margin="29,0,0,0">
