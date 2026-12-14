@@ -18,10 +18,10 @@
                     <ColumnDefinition Width="64"/>
                 </Grid.ColumnDefinitions>
                 <Button Style="{DynamicResource PlainButton}" Margin="4,0,0,0" Click="Mute_Click"
-                        ToolTip="Включить или выключить звук" Foreground="{Binding Tint}" Content="{Binding Badge}"
+                        AutomationProperties.HelpText="Включить или выключить звук" Foreground="{Binding Tint}" Content="{Binding Badge}"
                         FontSize="14" FontWeight="SemiBold"/>
                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                           TextTrimming="CharacterEllipsis" AutomationProperties.HelpText="{Binding Name}"/>
                 <Button Grid.Column="2" Style="{DynamicResource RowButton}">
                     <local:Scrubber Height="24" Maximum="100" Level="{Binding Channel.Percent}" Changed="Slider_Changed"/>
                 </Button>
@@ -42,7 +42,7 @@
             </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
-    <local:RowList x:Name="Rows" Margin="10,8,10,14">
+    <local:RowList x:Name="Rows" Margin="10,8,10,10">
         <Button Style="{DynamicResource BackButton}" Content="МИКШЕР ЗВУКА" Click="Back_Click"/>
         <ContentControl x:Name="Master" ContentTemplate="{StaticResource Channel}" HorizontalContentAlignment="Stretch"/>
         <ScrollViewer x:Name="Scroll" MaxHeight="252" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Input;
 
 namespace DynamicIsland;
@@ -71,14 +72,12 @@ public partial class MainWindow
         if (_view == View.Activities) UpdateTargets();
         var task = _activities.FirstOrDefault();
         LiveIndicator.DataContext = MediaIndicator.DataContext = task;
-        if (task == null)
-        {
-            ActivityHit.ToolTip = ActivityView.ToolTip = null;
-            return;
-        }
+        string help = task == null ? "" : $"{task.Name} · {task.Value}\n{task.Subtitle}";
+        AutomationProperties.SetHelpText(ActivityHit, help);
+        AutomationProperties.SetHelpText(ActivityView, help);
+        if (task == null) return;
         LiveName.Text = task.Name;
         LiveMore.Text = _activities.Length > 1 ? "+" + (_activities.Length - 1) : "";
         LiveValue.Text = task.Value;
-        ActivityHit.ToolTip = ActivityView.ToolTip = task.Name + " · " + task.Value + "\n" + task.Subtitle;
     }
 }

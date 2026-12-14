@@ -2,6 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -578,9 +579,151 @@ static class Program
         }
     }
 
+    static void BassBeats()
+    {
+        var rhythm = new BassRhythm();
+        Check(Enumerable.Range(0, 10).All(_ => rhythm.Advance(.22, .02) == default),
+            "quiet music does not trigger a beat");
+        var hit = Enumerable.Range(0, 40).Select(i => rhythm.Advance(i == 0 ? .43 : .95, .02)).ToArray();
+        Check(hit.Max(f => f.Nod) > .95 && hit.Skip(13).All(f => f.Nod == 0),
+            "a rising kick produces one nod, sustained bass does not retrigger it");
+        for (int i = 0; i < 12; i++) rhythm.Advance(.05, .02);
+        for (int i = 0; i < 15; i++) rhythm.Advance(.85, .02);
+        Check(hit[15].Sway > .5 && rhythm.Advance(.85, .02).Sway < -.5, "successive beats alternate the sway");
+        rhythm.Reset();
+        Check(rhythm.Advance(0, .02) == default, "pausing clears the groove");
+    }
+
+    static void BassFrames()
+    {
+        var eq = new Equalizer { Bars = 8, Few = 5 };
+        var bass = new BassMascot { Meter = eq };
+        var bounds = new Rect(0, 0, 210, 154);
+        var idle = new BassMascot.Pose(new Rect(46, 24, 118, 34), 8, 0, 0, 0, 0, 0, 0);
+        var music = idle with { Pill = new Rect(0, 24, 210, 34), Music = 1 };
+
+        byte[] Frame(BassMascot.Pose pose, Int32Rect area)
+        {
+            bass.Place(pose);
+            bass.Measure(bounds.Size);
+            bass.Arrange(bounds);
+            bass.UpdateLayout();
+            var image = new RenderTargetBitmap((int)bounds.Width, (int)bounds.Height, 96, 96, PixelFormats.Pbgra32);
+            image.Render(bass);
+            var pixels = new byte[area.Width * area.Height * 4];
+            image.CopyPixels(area, pixels, area.Width * 4, 0);
+            return pixels;
+        }
+
+        var face = new Int32Rect(81, 24, 48, 34);
+        var resting = Frame(idle, face);
+        var leftEar = new Int32Rect(0, 12, 105, 12);
+        var rightEar = new Int32Rect(105, 12, 105, 12);
+        var flick = idle with { Gesture = new BassGesture(BassGesture.Kind.Twitch, 0, -1).At(.07) };
+        Check(!Frame(idle, leftEar).SequenceEqual(Frame(flick, leftEar)) &&
+            Frame(idle, rightEar).SequenceEqual(Frame(flick, rightEar)), "only the chosen ear twitches");
+        var look = new BassGesture(BassGesture.Kind.Look, 0);
+        Check(look.At(.6).Look > 0 && look.At(1.7).Look < 0 && look.At(look.Duration) == default &&
+            !resting.SequenceEqual(Frame(idle with { Gesture = look.At(.6) }, face)), "Bass looks both ways and settles");
+        var yawn = idle with { Gesture = new BassGesture(BassGesture.Kind.Yawn, 0).At(1.1) };
+        Check(!Frame(idle, leftEar).SequenceEqual(Frame(yawn, leftEar)) &&
+            Frame(yawn, new(102, 47, 6, 4)).Any(b => b != 0), "the yawn folds the ears and opens the mouth");
+        var asleep = idle with { Sleep = 1 };
+        var dream = asleep with { Gesture = new BassGesture(BassGesture.Kind.Dream, 0).At(.15) };
+        Check(!Frame(asleep, rightEar).SequenceEqual(Frame(dream, rightEar)) &&
+            !Frame(asleep, face).SequenceEqual(Frame(dream, face)), "a dream moves whiskers and one ear");
+        Check(resting.Any(b => b != 0) && !resting.SequenceEqual(Frame(idle with { Sleep = 1 }, face)),
+            "Bass closes his eyes at rest");
+        foreach (int gap in new[] { 0, 2, 8, 18 })
+            Check(!Frame(idle with { Gap = gap }, new(0, 0, 210, 24 - gap)).Any(b => b != 0),
+                $"Bass stays within the {gap}px top gap");
+        Check(!Frame(idle with { Clock = 1, Gaze = -1 }, new(62, 31, 44, 20)).Any(b => b != 0),
+            "the clock has room when Bass moves aside");
+        foreach (int height in new[] { 54, 100, 130 })
+        {
+            var pull = BassMascot.PullLayout.FromHeight(height);
+            var stretched = idle with { Pill = new Rect(33, 24, 144, height), Clock = 1, Pull = pull };
+            int middle = 24 + height / 2;
+            Check(pull.Stack == 1 && pull.Zoom > 0 &&
+                Frame(stretched, new(94, 26, 22, middle - 26)).Any(b => b != 0) &&
+                !Frame(stretched, new(46, middle, 118, height / 2)).Any(b => b != 0),
+                $"Bass stays above the centered clock during a pull to {height}px");
+        }
+        Check(BassMascot.PullLayout.FromHeight(34) == default, "cancelled pull restores the compact layout");
+        Check(!Frame(music, new(7, 30, 138, 22)).Any(b => b != 0), "Bass leaves the cover and lyrics clear");
+        Check(!Frame(idle, new(90, 16, 30, 8)).Any(b => b != 0) &&
+            !Frame(idle, new(46, 28, 12, 26)).Any(b => b != 0) &&
+            !Frame(idle, new(152, 28, 12, 26)).Any(b => b != 0), "Bass leaves the space between ears and the pill ends clear");
+        var eyes = new Int32Rect(152, 30, 44, 22);
+        var silent = Frame(music, eyes);
+        var enjoy = music with { Gesture = new BassGesture(BassGesture.Kind.Enjoy, 0).At(.6) };
+        Check(!silent.SequenceEqual(Frame(enjoy, eyes)) && !Frame(enjoy, new(188, 27, 11, 11)).Any(b => b != 0),
+            "music can close the eyes happily without the greeting heart");
+        var shake = music with { Gesture = new BassGesture(BassGesture.Kind.Shake, 0).At(.18) };
+        var tint = Frame(shake, rightEar);
+        Check(Enumerable.Range(0, tint.Length / 4).Any(i => tint[i * 4 + 2] > tint[i * 4 + 1] + 30)
+            && !silent.SequenceEqual(Frame(shake, eyes)), "track change tints the ears and shakes the face");
+        bass.Dance(new(1, -1));
+        Check(!Frame(shake with { Gaze = -1 }, new(0, 27, 145, 28)).Any(b => b != 0),
+            "even a shake with a nod and gaze leaves the lyrics clear");
+        bass.Dance(default);
+        var low = new float[SpectrumAnalyzer.Bands];
+        low[0] = 1;
+        var left = Frame(music, leftEar);
+        var right = Frame(music, rightEar);
+        eq.Tick(low, 0, true, 0, .05);
+        bass.InvalidateVisual();
+        Check(!left.SequenceEqual(Frame(music, leftEar)) && right.SequenceEqual(Frame(music, rightEar)),
+            "a bass-only signal raises the low-frequency ear independently");
+        eq.Bars = 8; // Reset the meter so the previous bass note cannot bleed into the treble test.
+        var high = new float[SpectrumAnalyzer.Bands];
+        high[^1] = 1;
+        eq.Tick(high, 0, true, 0, .05);
+        bass.InvalidateVisual();
+        Check(left.SequenceEqual(Frame(music, leftEar)) && !right.SequenceEqual(Frame(music, rightEar)),
+            "a treble-only signal raises the other ear independently");
+        if (eq.Tick(null, .8, true, .5, .04)) bass.InvalidateVisual();
+        Check(!silent.SequenceEqual(Frame(music, eyes)), "Bass uses current EQ levels");
+        bass.Activity = true;
+        Check(!Frame(music, eyes).Any(b => b != 0), "activity ring replaces the face without resizing the island");
+        bass.Activity = false;
+        Check(Frame(music, eyes).Any(b => b != 0), "Bass returns when the activity ends");
+    }
+
+    static void RowListLayouts(MainWindow window, FrameworkElement[] pages)
+    {
+        var root = (Visual)window.Content;
+        var original = VisualTreeHelper.GetDpi(root);
+        void SetDpi(DpiScale dpi)
+        {
+            VisualTreeHelper.SetRootDpi(root, dpi);
+            // Offscreen DPI changes don't invalidate cached row measurements.
+            foreach (var child in Descendants<UIElement>(root)) child.InvalidateMeasure();
+        }
+
+        foreach (double scale in new[] { 1, 1.25, 1.5, 1.75, 2 })
+        {
+            SetDpi(new DpiScale(scale, scale));
+            foreach (var page in pages)
+            {
+                page.Visibility = Visibility.Visible;
+                var size = new Size(page.Width, page.Height);
+                page.Measure(size);
+                page.Arrange(new Rect(size));
+                foreach (var rows in Descendants<RowList>(page))
+                    Check(VisualTreeHelper.GetDpi(rows).DpiScaleY == scale && VisualTreeHelper.GetClip(rows) == null,
+                        $"{page.Name} row highlights fit at {scale:P0}");
+                page.Visibility = Visibility.Collapsed;
+            }
+        }
+        SetDpi(original);
+    }
+
     static void Pages(bool render)
     {
         var app = new Application();
+        BassBeats();
+        BassFrames();
         var window = new MainWindow();
         window.ModesPage.Refresh(false);
         List<AudioService.Channel> channels = [new(null, "Общая громкость", 100, false),
@@ -591,6 +734,8 @@ static class Program
         window.ShowActivities(tasks);
         Check(window.LiveName.Text == "Demo.zip" && window.LiveMore.Text == "+1" && window.LiveValue.Text == "126 МБ"
             && ReferenceEquals(window.MediaIndicator.DataContext, tasks[0]), "compact and media indicators share the leading download");
+        Check(window.PlayerLyricBox.ToolTip == null && AutomationProperties.GetHelpText(window.PlayerLyricBox) == "Караоке",
+            "karaoke help stays accessible without a hover popup");
         var lines = Enumerable.Range(0, 15).Select(i => new LyricsService.Line(TimeSpan.FromSeconds(i * 3), "Строка для проверки " + i)).ToArray();
         lines[0] = new(TimeSpan.Zero, "Swag, всё горит в пепле Blackberry slims'ов");
         window.KaraokePage.Update("Караоке", true, false, TimeSpan.FromSeconds(45), TimeSpan.FromSeconds(1), 0, lines);
@@ -601,9 +746,10 @@ static class Program
         ((Button)window.KaraokePage.Rows.Children[4]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(sought == TimeSpan.FromSeconds(12), "line click seeks to its timestamp");
         var menuKinds = new HashSet<Glyph>();
-        foreach (FrameworkElement view in new FrameworkElement[] { window.ModesPage, window.KaraokePage, window.MixerPage,
+        FrameworkElement[] pages = [window.ModesPage, window.KaraokePage, window.MixerPage,
             window.ActivityView, window.ActivitiesPage, window.MenuView, window.SettingsView, window.LookView,
-            window.LyricsPage, window.WeatherView, window.PlaceView, window.TimerSetView })
+            window.LyricsPage, window.WeatherView, window.PlaceView, window.UpdatePage, window.QrView, window.TimerSetView];
+        foreach (FrameworkElement view in pages)
         {
             view.Visibility = Visibility.Visible;
             view.Opacity = 1;
@@ -612,6 +758,8 @@ static class Program
             view.Arrange(new Rect(size));
             view.UpdateLayout();
             Check(view.ActualWidth == view.Width && view.ActualHeight == view.Height, view.Name + " layout");
+            Check(view.ToolTip == null && Descendants<FrameworkElement>(view).All(element => element.ToolTip == null),
+                view.Name + " has no hover tooltips");
             var icons = Descendants<Icon>(view).Where(icon => icon.Style == window.Resources["RowIcon"]
                 || icon.Kind == Glyph.Search).ToArray();
             if (icons.Length > 0)
@@ -627,13 +775,16 @@ static class Program
                 var rows = window.LookRows;
                 Check(rows.ActualHeight + rows.Margin.Top + rows.Margin.Bottom <= view.ActualHeight,
                     "appearance settings fit without scrolling when previews are closed");
+                var bassRow = Descendants<Button>(rows).Single(button => button.IsAncestorOf(window.BassSwitch));
+                Check(bassRow.ToolTip == null && !string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(bassRow)),
+                    "Bass help stays accessible without a hover popup");
             }
             if (view == window.TimerSetView) TimerSetup(window);
             if (view == window.MixerPage)
             {
                 var sliders = Descendants<Scrubber>(view).ToArray();
                 Check(sliders.Select(slider => slider.ThumbPosition).SequenceEqual(channels.Select(c => c.Percent / 100d)), "mixer sliders reflect levels");
-                var buttons = Descendants<Button>(view).Where(b => b.ToolTip != null).ToArray();
+                var buttons = Descendants<Button>(view).Where(b => b.Style == window.Resources["PlainButton"]).ToArray();
                 Check(buttons.Select(b => b.Content).SequenceEqual(new object[] { Glyph.Loud, Glyph.Windows, Glyph.Rim, "D", "F", "M" }),
                     "mixer distinguishes master, system, island and apps without icons");
                 MixerHighlight(window.MixerPage, sliders, render);
@@ -660,6 +811,10 @@ static class Program
                 tasks[0] = tasks[0] with { Value = "128 МБ" };
                 window.ShowActivities(tasks);
                 view.UpdateLayout();
+                Check(window.ActivityHit.ToolTip == null && window.ActivityView.ToolTip == null &&
+                    AutomationProperties.GetHelpText(window.ActivityHit) == "Demo.zip · 128 МБ\nЗагрузка" &&
+                    AutomationProperties.GetHelpText(window.ActivityView) == AutomationProperties.GetHelpText(window.ActivityHit),
+                    "activity updates refresh accessible details without hover popups");
                 Check(Descendants<ActivityIndicator>(view).First() == download && download.ArrowMove.Y == start,
                     "size refresh keeps the arrow in motion");
                 download.Advance(.17);
@@ -711,6 +866,11 @@ static class Program
             }
             view.Visibility = Visibility.Collapsed;
         }
+        window.MixerPage.ShowChannels(channels);
+        RowListLayouts(window, pages);
+        window.ShowActivities([]);
+        Check(AutomationProperties.GetHelpText(window.ActivityHit) == "" && AutomationProperties.GetHelpText(window.ActivityView) == "",
+            "finished activities clear accessible details");
         Check(menuKinds.Contains(Glyph.Gear) && menuKinds.Contains(Glyph.Search), "menu and search use motion icons");
         MenuIcons(menuKinds);
         static void Click(FrameworkElement page, string label)

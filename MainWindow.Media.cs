@@ -32,7 +32,7 @@ public partial class MainWindow
     readonly FrameLoop _eqLoop;
     ImageSource? _cover;
     Color? _rimColor;
-    string _lastTitle = "";
+    string _lastTitle = "", _lastArtist = "";
     DateTime _lastPlayedAt = DateTime.MinValue;
     bool _shownPlaying;
     int _skipDirection = 1;
@@ -43,12 +43,17 @@ public partial class MainWindow
     Color AccentColor => Settings.Accent ?? _media.Accent;
 
     bool IsEqVisible => MediaSpots.ContainsKey(_view) && !IsConcealed && !Settings.GameMode && !ShowingActivityRing;
+    bool BassDancing => _view == View.Media && BassEnabled && IsEqVisible && _media.IsPlaying && !Settings.Economy;
 
     void OnMediaChanged()
     {
         string title = _media.HasTrack ? _media.Name : "";
         bool newTrack = title.Length > 0 && title != _lastTitle;
+        if (title.Length > 0 && _lastTitle.Length > 0 &&
+            (newTrack || _media.Source != _source || _media.Artist != _lastArtist))
+            QueueBassShake();
         _lastTitle = title;
+        _lastArtist = _media.Artist;
 
         bool asked = _clock.Elapsed.TotalSeconds - _sourceSwitchedAt < SkipMemorySeconds;
         string source = _media.Source;
@@ -159,6 +164,12 @@ public partial class MainWindow
         _spectrum.Source = Settings.AppSpectrum ? _media.Source : "";
         _spectrum.Active = IsEqVisible && _media.IsPlaying && !Settings.Economy;
         Eq.SetVisible(!Settings.GameMode && !ShowingActivityRing);
+        Bass.Activity = ShowingActivityRing;
+        if (!BassDancing)
+        {
+            _rhythm.Reset();
+            Bass.Dance(default);
+        }
         ActivityHit.SetVisible(ShowingActivityRing);
         if (IsEqVisible && _media.IsPlaying) _eqLoop.Start();
         else if (!IsEqVisible) _eqLoop.Stop();
@@ -177,6 +188,11 @@ public partial class MainWindow
         }
 
         bool moving = Eq.Tick(bands, level, playing, now, dt);
+        if (Bass.Visibility == Visibility.Visible)
+        {
+            if (BassDancing) Bass.Dance(_rhythm.Advance(Eq.Level(0), dt));
+            if (moving) Bass.InvalidateVisual();
+        }
         if (_view == View.MediaBig)
             moving |= Settings.Backdrop == Backdrop.Glow ? Glow.Tick(Eq, now, dt) : AdvanceBackdrop(bands, playing, now, dt);
         return IsEqVisible && (playing || moving);

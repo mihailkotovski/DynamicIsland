@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         [View.RecordSet] = new(320, 92, 40),
         [View.Menu] = new(300, 408, 34),
         [View.Mixer] = new(380, 140, 34),
-        [View.Modes] = new(368, 320, 34),
+        [View.Modes] = new(368, 330, 34),
         [View.Karaoke] = new(380, 400, 36),
         [View.Activities] = new(360, 164, 34),
         [View.Activity] = new(242, 34, 17),
@@ -158,6 +158,7 @@ public partial class MainWindow : Window
         [
             _width, _height, _radius, _scale, _offsetY, _userScale, _topGap, _edgeShown, _edgePull,
             _bubbleSplit, _bubbleScale, _bubbleRecord, _bubbleTimer, _bubbleShelf, _shelfBubbleWidth,
+            _bassShown, _bassMusic, _bassClock, _bassGaze, _bassSleep,
             _shelfScroll, _lookScroll, _updateNotesScroll, _volumeOvershoot, _leanX, _coverScale, _coverSnapX, _coverSnapY, _lyricSnapX, _lyricSnapY, .. _spotSprings,
         ];
         _timerTint = new SolidColorBrush(_orange.Color);
@@ -236,6 +237,7 @@ public partial class MainWindow : Window
         LyricBox.CacheMode = _lyricCache;
         Eq.Fill = _accentBrush;
         Eq.Dots = Settings.Dots;
+        Bass.Meter = Eq;
         SeekLines.Accent = _accentBrush;
         PlayerMatrix.Rounding = PillShapes[View.MediaBig].Radius;
         SyncBackdrop();
@@ -395,6 +397,7 @@ public partial class MainWindow : Window
     void OnTick()
     {
         long now = _clock.ElapsedMilliseconds;
+        if (_bassShown.Target > 0) TickBass();
         if (now >= _nextHeadset)
         {
             _nextHeadset = now + 30_000;
@@ -495,7 +498,7 @@ public partial class MainWindow : Window
 
     void MoveMediaSpot(View from, View to, PillShape size)
     {
-        bool had = MediaSpots.ContainsKey(from), has = MediaSpots.TryGetValue(to, out MediaSpot spot);
+        bool had = MediaSpots.ContainsKey(from), has = TryMediaSpot(to, out MediaSpot spot);
         if (has)
         {
             bool fresh = IsHidden(Shared);

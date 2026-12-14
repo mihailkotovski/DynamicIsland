@@ -13,9 +13,9 @@
                 <local:ActivityIndicator Width="22" Height="22" HorizontalAlignment="Left"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding Name}"
-                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                               TextTrimming="CharacterEllipsis" AutomationProperties.HelpText="{Binding Name}"/>
                     <TextBlock FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource Dim}" Text="{Binding Subtitle}" ToolTip="{Binding Subtitle}"/>
+                               Foreground="{DynamicResource Dim}" Text="{Binding Subtitle}" AutomationProperties.HelpText="{Binding Subtitle}"/>
                 </StackPanel>
                 <TextBlock Grid.Column="2" Margin="10,0,0,0" VerticalAlignment="Center" FontSize="14"
                            Foreground="{DynamicResource Green}" Text="{Binding Value}"/>

@@ -11,7 +11,7 @@ public partial class MainWindow
 {
     const double UpdatePagePadding = 14, UpdateNotesWheelStep = 54;
     const int MegabyteShift = 20;
-    const double LookHeight = 442, LookTilesHeight = 72, LookWheelStep = 80;
+    const double LookHeight = 482, LookTilesHeight = 72, LookWheelStep = 80;
     const double LookEdgeZone = 70, LookEdgeScale = 0.8;
     const int LargestScale = 130, ScaleStep = 5;
     const int LargestGap = 24, GapStep = 2;
@@ -252,6 +252,13 @@ public partial class MainWindow
         SyncGlass(true);
     }
 
+    void Bass_Click(object sender, RoutedEventArgs e)
+    {
+        Settings.Bass = !Settings.Bass;
+        RefreshLookPage();
+        UpdateTargets();
+    }
+
     void SeekStyle_Click(object sender, RoutedEventArgs e)
     {
         Settings.LineBar = SeekStyleSegments.PickUnderPointer() == 1;
@@ -372,6 +379,7 @@ public partial class MainWindow
         SeekStyleSegments.Set(Settings.LineBar ? 1 : 0, LookView.IsVisible);
         SeekHoverSegments.Set((int)Settings.SeekHover, LookView.IsVisible);
         GlassSwitch.Set(Settings.Glass, LookView.IsVisible);
+        BassSwitch.Set(Settings.Bass, LookView.IsVisible);
         ((RadioButton)BackdropStrip.Children[(int)Settings.Backdrop]).IsChecked = true;
         ((RadioButton)LyricChangeStrip.Children[(int)Settings.LyricChange]).IsChecked = true;
         BackdropText.Text = Settings.Backdrop switch

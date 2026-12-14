@@ -51,13 +51,14 @@
             </Path>
 
             <local:Goo x:Name="Body" IsHitTestVisible="False"/>
+            <local:BassMascot x:Name="Bass" Visibility="Collapsed"/>
 
             <Border x:Name="Pill" Background="Transparent" HorizontalAlignment="Center" VerticalAlignment="Top"/>
 
             <Grid x:Name="Host">
 
                 <local:MixerView x:Name="MixerPage" Width="380" Height="140" VerticalAlignment="Top"/>
-                <local:ModesView x:Name="ModesPage" Width="368" Height="320" VerticalAlignment="Top"/>
+                <local:ModesView x:Name="ModesPage" Width="368" Height="330" VerticalAlignment="Top"/>
                 <local:KaraokeView x:Name="KaraokePage" Width="380" Height="400" VerticalAlignment="Top"/>
                 <local:ActivitiesView x:Name="ActivitiesPage" Width="360" Height="164" VerticalAlignment="Top"/>
                 <Grid x:Name="ActivityView" Width="242" Height="34" VerticalAlignment="Top">
@@ -77,7 +78,14 @@
                 </Grid>
                 <Grid x:Name="IdleView" Width="118" Height="34" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <local:Digits x:Name="IdleClock" Text="00:00" FontSize="13.5" FontWeight="SemiBold"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <local:Digits.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="IdleClockScale"/>
+                                <TranslateTransform x:Name="IdleClockMove"/>
+                            </TransformGroup>
+                        </local:Digits.RenderTransform>
+                    </local:Digits>
                 </Grid>
 
                 <Grid x:Name="MediaView" Width="210" Height="34" HorizontalAlignment="Center" VerticalAlignment="Top">
@@ -248,7 +256,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Canvas x:Name="PlayerLyricBox" Cursor="Hand" MouseLeftButtonUp="Karaoke_Click" ToolTip="Караоке" Width="340" Height="70" Margin="0,92,0,0" Opacity="0"
+                    <Canvas x:Name="PlayerLyricBox" Cursor="Hand" MouseLeftButtonUp="Karaoke_Click" AutomationProperties.HelpText="Караоке" Width="340" Height="70" Margin="0,92,0,0" Opacity="0"
                             HorizontalAlignment="Center" VerticalAlignment="Top"
                             Background="Transparent" ClipToBounds="True" IsHitTestVisible="False">
                         <Canvas.OpacityMask>
@@ -753,7 +761,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid x:Name="LookView" Width="352" Height="442" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <Grid x:Name="LookView" Width="352" Height="482" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <Border ClipToBounds="True">
                         <Border.OpacityMask>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -794,6 +802,14 @@
                                         <local:Icon Style="{StaticResource RowIcon}" Kind="Sparkle"/>
                                         <TextBlock Style="{StaticResource RowLabel}" Text="Стекло"/>
                                         <local:Toggle x:Name="GlassSwitch" Style="{StaticResource RowSwitch}"/>
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource RowButton}" Click="Bass_Click"
+                                        AutomationProperties.HelpText="В покое наведите на кота, чтобы увидеть время. Под музыку глаза Баса двигаются в такт.">
+                                    <Grid>
+                                        <local:Icon Style="{StaticResource RowIcon}" Kind="Cat"/>
+                                        <TextBlock Style="{StaticResource RowLabel}" Text="Кот Бас"/>
+                                        <local:Toggle x:Name="BassSwitch" Style="{StaticResource RowSwitch}"/>
                                     </Grid>
                                 </Button>
                                 <Button Style="{StaticResource RowButton}" Click="Dots_Click">
