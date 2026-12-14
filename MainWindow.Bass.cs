@@ -1,13 +1,19 @@
 using System.Windows;
+using static DynamicIsland.BassGesture.Kind;
 
 namespace DynamicIsland;
 
 public partial class MainWindow
 {
-    const double BassNapSeconds = 25, BlinkSeconds = .19, GreetingSeconds = .65;
+    const double BassNapSeconds = 25, YawnLead = 1.35, BlinkSeconds = .19, GreetingSeconds = .65;
     readonly Spring _bassShown = new(0, 420, 36), _bassMusic = new(0, 320, 31);
     readonly Spring _bassClock = new(0, 340, 30), _bassGaze = new(0, 250, 28), _bassSleep = new(0, 150, 24);
     double _napAt, _nextBlink, _blinkAt = -1, _greetAt = -1;
+    enum BassMode { Hidden, Alert, Idle, Playing, Paused }
+    BassMode _bassMode;
+    BassGesture _gesture;
+    readonly BassRhythm _rhythm = new();
+    double _nextEar, _nextLook, _nextDream, _nextEnjoy, _trackUntil;
     bool _pullingBass;
 
     static bool BassEnabled => Settings.Bass && !Settings.GameMode;
@@ -30,17 +36,42 @@ public partial class MainWindow
         {
             if (_bassShown.Value < BarelyVisible) _bassMusic.Snap(music ? 1 : 0);
             _nextBlink = now + 3;
-            _napAt = now + BassNapSeconds;
         }
         if (show) _bassMusic.Target = music ? 1 : 0;
-        if (!show || _hovered || music)
-        {
-            _bassSleep.Target = show && !_hovered && music && !_media.IsPlaying ? 1 : 0;
-            _napAt = now + BassNapSeconds;
-        }
+        UpdateBassMode(now, show);
         if (!show || !_hovered) _bassGaze.Target = 0;
         _bassShown.Target = show ? 1 : 0;
         _bassClock.Target = show && _hovered && !music ? 1 : 0;
+    }
+
+    void UpdateBassMode(double now, bool show)
+    {
+        BassMode mode = !show ? BassMode.Hidden : _hovered || _grab == Grab.Pull ? BassMode.Alert
+            : _view == View.Idle ? BassMode.Idle : _media.IsPlaying ? BassMode.Playing : BassMode.Paused;
+        if (mode == _bassMode) return;
+        bool stillAsleep = mode == BassMode.Idle && _bassMode == BassMode.Paused && _bassSleep.Target == 1;
+        _bassMode = mode;
+        _gesture = default;
+        _bassSleep.Target = stillAsleep ? 1 : 0;
+        _napAt = mode switch
+        {
+            BassMode.Idle => stillAsleep ? now : now + BassNapSeconds,
+            BassMode.Paused => now + (Settings.Economy ? 0 : YawnLead),
+            _ => double.PositiveInfinity
+        };
+        _nextEar = now + 3 + Random.Shared.NextDouble() * 4;
+        _nextLook = now + 7 + Random.Shared.NextDouble() * 5;
+        _nextDream = _napAt + 6 + Random.Shared.NextDouble() * 8;
+        _nextEnjoy = now + 9 + Random.Shared.NextDouble() * 7;
+        StartShapeLoop();
+    }
+
+    void QueueBassShake()
+    {
+        if (!BassEnabled || Settings.Economy) return;
+        // A track toast hides the face. Let the compact island finish returning first.
+        _trackUntil = _clock.Elapsed.TotalSeconds + ToastSeconds + 1.5;
+        StartShapeLoop();
     }
 
     void GreetBass()
@@ -53,18 +84,44 @@ public partial class MainWindow
     void TickBass()
     {
         double now = _clock.Elapsed.TotalSeconds;
-        bool asleep = !_hovered && (_view == View.Media ? !_media.IsPlaying : now >= _napAt);
+        UpdateBassMode(now, true);
+        bool asleep = now >= _napAt;
         if (asleep != (_bassSleep.Target == 1))
         {
             _bassSleep.Target = asleep ? 1 : 0;
             StartShapeLoop();
         }
-        if (!asleep && !Settings.Economy && now >= _nextBlink)
+        if (Settings.Economy || Bass.Activity || now < _gesture.Start + _gesture.Duration) return;
+        static int Side() => Random.Shared.Next(2) == 0 ? -1 : 1;
+        if (!asleep && now >= _napAt - YawnLead)
+            _gesture = new(Yawn, now);
+        else if (asleep && now >= _nextDream)
+        {
+            _gesture = new(Dream, now, Side());
+            _nextDream = now + 12 + Random.Shared.NextDouble() * 16;
+        }
+        else if (_bassMode == BassMode.Idle && now < _napAt - 4 && now >= _nextLook)
+        {
+            _gesture = new(Look, now, Side());
+            _nextLook = now + 10 + Random.Shared.NextDouble() * 6;
+        }
+        else if (_bassMode == BassMode.Idle && now < _napAt - 2 && now >= _nextEar)
+        {
+            _gesture = new(Twitch, now, Side());
+            _nextEar = now + 5 + Random.Shared.NextDouble() * 5;
+        }
+        else if (_bassMode == BassMode.Playing && now >= _nextEnjoy && Eq.Level(0) > .25)
+        {
+            _gesture = new(Enjoy, now);
+            _nextEnjoy = now + 14 + Random.Shared.NextDouble() * 12;
+        }
+        else if (!asleep && now >= _nextBlink)
         {
             _blinkAt = now;
             _nextBlink = now + 4 + 2 * Random.Shared.NextDouble();
-            StartShapeLoop();
         }
+        else return;
+        StartShapeLoop();
     }
 
     bool BassAnimating
@@ -73,7 +130,8 @@ public partial class MainWindow
         {
             if (_bassShown.Target == 0) return false;
             double now = _clock.Elapsed.TotalSeconds;
-            return now < _greetAt + GreetingSeconds || (now >= _blinkAt && now < _blinkAt + BlinkSeconds);
+            return now < _gesture.Start + _gesture.Duration || now < _greetAt + GreetingSeconds ||
+                (now >= _blinkAt && now < _blinkAt + BlinkSeconds);
         }
     }
 
@@ -102,9 +160,14 @@ public partial class MainWindow
         if (shown <= .001) return;
 
         double now = _clock.Elapsed.TotalSeconds;
+        if (_trackUntil > now && _view == View.Media && shown > .85 && music > .95 && !Bass.Activity && !Settings.Economy)
+        {
+            _trackUntil = 0;
+            _gesture = new(Shake, now);
+        }
         Bass.Opacity = shown;
         Bass.Place(new(pill, Math.Max(0, _topGap.Value / scale), music, reveal, _bassGaze.Value,
             Math.Clamp(_bassSleep.Value, 0, 1), PulseAt(now - _blinkAt, BlinkSeconds),
-            PulseAt(now - _greetAt, GreetingSeconds), pull));
+            PulseAt(now - _greetAt, GreetingSeconds), pull, _gesture.At(now)));
     }
 }

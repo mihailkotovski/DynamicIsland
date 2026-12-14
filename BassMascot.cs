@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using static DynamicIsland.Shades;
 
 namespace DynamicIsland;
@@ -9,7 +10,7 @@ public sealed class BassMascot : FrameworkElement
 {
     internal const double FaceInset = 36;
     internal readonly record struct Pose(Rect Pill, double Gap, double Music, double Clock, double Gaze,
-        double Sleep, double Blink, double Smile, PullLayout Pull = default);
+        double Sleep, double Blink, double Smile, PullLayout Pull = default, BassGesture.Frame Gesture = default);
 
     internal readonly record struct PullLayout(double Stack, double Lift, double Zoom)
     {
@@ -43,8 +44,33 @@ public sealed class BassMascot : FrameworkElement
         Frozen(new Pen(brush, width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round });
 
     Pose _pose;
+    BassRhythm.Frame _dance;
+    readonly TranslateTransform _breath = new();
     bool _activity;
     internal Equalizer Meter { get; set; } = null!;
+
+    public BassMascot()
+    {
+        IsVisibleChanged += (_, _) => Breathe();
+    }
+
+    void Breathe()
+    {
+        bool sleeping = IsVisible && !Activity && !Settings.Economy && _pose.Sleep > .95;
+        if (sleeping == _breath.HasAnimatedProperties) return;
+        _breath.BeginAnimation(TranslateTransform.YProperty, sleeping ? new DoubleAnimation(0, -1.05, Motion.Ms(1850))
+        {
+            AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        } : null);
+    }
+
+    internal void Dance(BassRhythm.Frame frame)
+    {
+        if (_dance == frame) return;
+        _dance = frame;
+        InvalidateVisual();
+    }
 
     internal bool Activity
     {
@@ -53,6 +79,7 @@ public sealed class BassMascot : FrameworkElement
         {
             if (_activity == value) return;
             _activity = value;
+            Breathe();
             InvalidateVisual();
         }
     }
@@ -61,6 +88,7 @@ public sealed class BassMascot : FrameworkElement
     {
         if (_pose == pose) return;
         _pose = pose;
+        Breathe();
         InvalidateVisual();
     }
 
@@ -70,39 +98,60 @@ public sealed class BassMascot : FrameworkElement
         if (pill.Width < 64) return;
         double half = pill.Width / 2, mid = pill.Height / 2;
         double music = _pose.Music, clock = _pose.Clock * (1 - music);
-        double beat = music * Meter.Level(0) * (1 - _pose.Sleep);
+        double playing = music * (1 - _pose.Sleep);
+        BassGesture.Frame g = _pose.Gesture;
         dc.PushTransform(new TranslateTransform(pill.Left + half, pill.Top));
-        DrawEars(dc, half, beat);
+        DrawEars(dc, half, playing);
 
         if (!Activity)
         {
             PullLayout pull = _pose.Pull;
             double x = (music * (half - FaceInset) + 23 * clock + 2.3 * _pose.Gaze) * (1 - pull.Stack);
-            double y = mid - 1.5 + _pose.Sleep - beat - pull.Lift;
+            double look = g.Look * (1 - clock);
+            double sway = playing * _dance.Sway;
+            double nod = playing * _dance.Nod;
+            double angle = 6 * look + 3.2 * sway + 8 * g.Shake;
+            x += 3.4 * look + 1.8 * sway + 2.4 * g.Shake;
+            double y = mid - 1.5 + _pose.Sleep - pull.Lift + 3.1 * nod - 1.2 * g.Yawn;
             double size = 1 - .19 * clock * (1 - pull.Stack) - .05 * music + .3 * pull.Zoom;
+            dc.PushTransform(_breath);
             dc.PushTransform(new TranslateTransform(x, y));
-            dc.PushTransform(new ScaleTransform(size, size));
+            if (angle != 0) dc.PushTransform(new RotateTransform(angle));
+            dc.PushTransform(new ScaleTransform(size, size * (1 - .12 * nod)));
             DrawFace(dc, music);
+            dc.Pop();
+            if (angle != 0) dc.Pop();
             dc.Pop();
             dc.Pop();
         }
         dc.Pop();
     }
 
-    void DrawEars(DrawingContext dc, double half, double beat)
+    void DrawEars(DrawingContext dc, double half, double playing)
     {
         double room = Math.Clamp(_pose.Gap - 1.4, 0, 19);
         if (room <= 1) return;
         for (int side = -1; side <= 1; side += 2)
         {
-            double fold = .42 * _pose.Sleep + .09 * _pose.Smile + .08 * beat;
+            BassGesture.Frame g = _pose.Gesture;
+            double flick = Math.Max(0, side * g.Ear);
+            double band = Meter.Level(side < 0 ? 0 : 4);
+            double fold = .42 * _pose.Sleep + .09 * _pose.Smile + .56 * g.Yawn +
+                .32 * playing * (1 - band) + .38 * flick;
             if (side > 0) fold += .17 * _pose.Blink;
+            fold = Math.Min(.86, fold);
             double h = room * (1 - fold);
-            double tip = half * .58 + 4 * fold;
+            double tip = half * .58 + 4 * fold + 2 * flick + side * 2 * g.Shake;
             dc.PushTransform(new MatrixTransform(side * (10 + .5 * h) / 14, 0, 0, h / 8, side * tip, 0));
             dc.DrawGeometry(Brushes.Black, EarEdge, Shell);
             dc.PushOpacity(.78);
             dc.DrawGeometry(_pose.Music > .5 ? Meter.Fill : EarBlue, null, Inner);
+            if (g.Tint > 0)
+            {
+                dc.PushOpacity(g.Tint);
+                dc.DrawGeometry(Meter.Fill.Color.R > Meter.Fill.Color.B ? EarBlue : Pink, null, Inner);
+                dc.Pop();
+            }
             dc.Pop();
             dc.Pop();
         }
@@ -110,19 +159,32 @@ public sealed class BassMascot : FrameworkElement
 
     void DrawFace(DrawingContext dc, double music)
     {
-        double shut = Math.Max(_pose.Sleep, _pose.Smile);
+        BassGesture.Frame g = _pose.Gesture;
+        double sleepy = Math.Max(_pose.Sleep, g.Squint);
+        double happy = Math.Max(_pose.Smile, g.Enjoy);
+        double shut = Math.Max(sleepy, happy);
         double open = Math.Max(0, 1 - 1.9 * shut) * (1 - .86 * _pose.Blink);
         if (shut > .3)
         {
             dc.PushOpacity(Math.Min(1, (shut - .3) * 3.2));
-            dc.DrawGeometry(null, Lid, _pose.Sleep > _pose.Smile ? Closed : Happy);
+            dc.DrawGeometry(null, Lid, sleepy > happy ? Closed : Happy);
             dc.Pop();
         }
-        dc.DrawGeometry(null, Lip, Mouth);
+        if (g.Yawn > 0)
+        {
+            dc.PushOpacity(1 - g.Yawn);
+            dc.DrawGeometry(null, Lip, Mouth);
+            dc.Pop();
+            dc.PushOpacity(g.Yawn);
+            dc.DrawEllipse(null, Lip, new Point(0, 6), 3.2, 4.1 * g.Yawn);
+            dc.Pop();
+        }
+        else dc.DrawGeometry(null, Lip, Mouth);
         for (int side = -1; side <= 1; side += 2)
         {
-            dc.DrawLine(Whisker, new(18 * side, 2), new(22 * side, 1));
-            dc.DrawLine(Whisker, new(18 * side, 5), new(21.5 * side, 6));
+            double twitch = 2.1 * side * g.Whiskers;
+            dc.DrawLine(Whisker, new(18 * side, 2), new(22 * side, 1 + twitch));
+            dc.DrawLine(Whisker, new(18 * side, 5), new(21.5 * side, 6 + twitch));
             if (open < .08) continue;
             for (int n = -1; n <= 1; n++)
             {

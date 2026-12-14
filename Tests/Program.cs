@@ -579,6 +579,21 @@ static class Program
         }
     }
 
+    static void BassBeats()
+    {
+        var rhythm = new BassRhythm();
+        Check(Enumerable.Range(0, 10).All(_ => rhythm.Advance(.22, .02) == default),
+            "quiet music does not trigger a beat");
+        var hit = Enumerable.Range(0, 40).Select(i => rhythm.Advance(i == 0 ? .43 : .95, .02)).ToArray();
+        Check(hit.Max(f => f.Nod) > .95 && hit.Skip(13).All(f => f.Nod == 0),
+            "a rising kick produces one nod, sustained bass does not retrigger it");
+        for (int i = 0; i < 12; i++) rhythm.Advance(.05, .02);
+        for (int i = 0; i < 15; i++) rhythm.Advance(.85, .02);
+        Check(hit[15].Sway > .5 && rhythm.Advance(.85, .02).Sway < -.5, "successive beats alternate the sway");
+        rhythm.Reset();
+        Check(rhythm.Advance(0, .02) == default, "pausing clears the groove");
+    }
+
     static void BassFrames()
     {
         var eq = new Equalizer { Bars = 8, Few = 5 };
@@ -602,6 +617,21 @@ static class Program
 
         var face = new Int32Rect(81, 24, 48, 34);
         var resting = Frame(idle, face);
+        var leftEar = new Int32Rect(0, 12, 105, 12);
+        var rightEar = new Int32Rect(105, 12, 105, 12);
+        var flick = idle with { Gesture = new BassGesture(BassGesture.Kind.Twitch, 0, -1).At(.07) };
+        Check(!Frame(idle, leftEar).SequenceEqual(Frame(flick, leftEar)) &&
+            Frame(idle, rightEar).SequenceEqual(Frame(flick, rightEar)), "only the chosen ear twitches");
+        var look = new BassGesture(BassGesture.Kind.Look, 0);
+        Check(look.At(.6).Look > 0 && look.At(1.7).Look < 0 && look.At(look.Duration) == default &&
+            !resting.SequenceEqual(Frame(idle with { Gesture = look.At(.6) }, face)), "Bass looks both ways and settles");
+        var yawn = idle with { Gesture = new BassGesture(BassGesture.Kind.Yawn, 0).At(1.1) };
+        Check(!Frame(idle, leftEar).SequenceEqual(Frame(yawn, leftEar)) &&
+            Frame(yawn, new(102, 47, 6, 4)).Any(b => b != 0), "the yawn folds the ears and opens the mouth");
+        var asleep = idle with { Sleep = 1 };
+        var dream = asleep with { Gesture = new BassGesture(BassGesture.Kind.Dream, 0).At(.15) };
+        Check(!Frame(asleep, rightEar).SequenceEqual(Frame(dream, rightEar)) &&
+            !Frame(asleep, face).SequenceEqual(Frame(dream, face)), "a dream moves whiskers and one ear");
         Check(resting.Any(b => b != 0) && !resting.SequenceEqual(Frame(idle with { Sleep = 1 }, face)),
             "Bass closes his eyes at rest");
         foreach (int gap in new[] { 0, 2, 8, 18 })
@@ -626,6 +656,32 @@ static class Program
             !Frame(idle, new(152, 28, 12, 26)).Any(b => b != 0), "Bass leaves the space between ears and the pill ends clear");
         var eyes = new Int32Rect(152, 30, 44, 22);
         var silent = Frame(music, eyes);
+        var enjoy = music with { Gesture = new BassGesture(BassGesture.Kind.Enjoy, 0).At(.6) };
+        Check(!silent.SequenceEqual(Frame(enjoy, eyes)) && !Frame(enjoy, new(188, 27, 11, 11)).Any(b => b != 0),
+            "music can close the eyes happily without the greeting heart");
+        var shake = music with { Gesture = new BassGesture(BassGesture.Kind.Shake, 0).At(.18) };
+        var tint = Frame(shake, rightEar);
+        Check(Enumerable.Range(0, tint.Length / 4).Any(i => tint[i * 4 + 2] > tint[i * 4 + 1] + 30)
+            && !silent.SequenceEqual(Frame(shake, eyes)), "track change tints the ears and shakes the face");
+        bass.Dance(new(1, -1));
+        Check(!Frame(shake with { Gaze = -1 }, new(0, 27, 145, 28)).Any(b => b != 0),
+            "even a shake with a nod and gaze leaves the lyrics clear");
+        bass.Dance(default);
+        var low = new float[SpectrumAnalyzer.Bands];
+        low[0] = 1;
+        var left = Frame(music, leftEar);
+        var right = Frame(music, rightEar);
+        eq.Tick(low, 0, true, 0, .05);
+        bass.InvalidateVisual();
+        Check(!left.SequenceEqual(Frame(music, leftEar)) && right.SequenceEqual(Frame(music, rightEar)),
+            "a bass-only signal raises the low-frequency ear independently");
+        eq.Bars = 8; // Reset the meter so the previous bass note cannot bleed into the treble test.
+        var high = new float[SpectrumAnalyzer.Bands];
+        high[^1] = 1;
+        eq.Tick(high, 0, true, 0, .05);
+        bass.InvalidateVisual();
+        Check(left.SequenceEqual(Frame(music, leftEar)) && !right.SequenceEqual(Frame(music, rightEar)),
+            "a treble-only signal raises the other ear independently");
         if (eq.Tick(null, .8, true, .5, .04)) bass.InvalidateVisual();
         Check(!silent.SequenceEqual(Frame(music, eyes)), "Bass uses current EQ levels");
         bass.Activity = true;
@@ -637,6 +693,7 @@ static class Program
     static void Pages(bool render)
     {
         var app = new Application();
+        BassBeats();
         BassFrames();
         var window = new MainWindow();
         window.ModesPage.Refresh(false);
