@@ -43,7 +43,7 @@ public partial class MainWindow : Window
         [View.Karaoke] = new(380, 400, 36),
         [View.Activities] = new(360, 164, 34),
         [View.Activity] = new(242, 34, 17),
-        [View.Settings] = new(320, 454, 34),
+        [View.Settings] = new(320, 494, 34),
         [View.Look] = new(352, LookHeight, 34),
         [View.Shelf] = new(380, 136, 34),
         [View.Weather] = new(340, 190, 34),

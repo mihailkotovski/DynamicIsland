@@ -161,6 +161,7 @@ public partial class MainWindow
 
     void SyncEq()
     {
+        _spectrum.Source = Settings.AppSpectrum ? _media.Source : "";
         _spectrum.Active = IsEqVisible && _media.IsPlaying && !Settings.Economy;
         Eq.SetVisible(!Settings.GameMode && !ShowingActivityRing);
         Bass.Activity = ShowingActivityRing;
