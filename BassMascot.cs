@@ -45,7 +45,8 @@ public sealed class BassMascot : FrameworkElement
 
     Pose _pose;
     BassRhythm.Frame _dance;
-    readonly TranslateTransform _breath = new();
+    readonly TranslateTransform _breath = new(), _origin = new(), _heart = new();
+    readonly MatrixTransform _face = new(), _leftEar = new(), _rightEar = new();
     bool _activity;
     internal Equalizer Meter { get; set; } = null!;
 
@@ -100,7 +101,9 @@ public sealed class BassMascot : FrameworkElement
         double music = _pose.Music, clock = _pose.Clock * (1 - music);
         double playing = music * (1 - _pose.Sleep);
         BassGesture.Frame g = _pose.Gesture;
-        dc.PushTransform(new TranslateTransform(pill.Left + half, pill.Top));
+        _origin.X = pill.Left + half;
+        _origin.Y = pill.Top;
+        dc.PushTransform(_origin);
         DrawEars(dc, half, playing);
 
         if (!Activity)
@@ -115,12 +118,13 @@ public sealed class BassMascot : FrameworkElement
             double y = mid - 1.5 + _pose.Sleep - pull.Lift + 3.1 * nod - 1.2 * g.Yawn;
             double size = 1 - .19 * clock * (1 - pull.Stack) - .05 * music + .3 * pull.Zoom;
             dc.PushTransform(_breath);
-            dc.PushTransform(new TranslateTransform(x, y));
-            if (angle != 0) dc.PushTransform(new RotateTransform(angle));
-            dc.PushTransform(new ScaleTransform(size, size * (1 - .12 * nod)));
+            var face = Matrix.Identity;
+            face.Scale(size, size * (1 - .12 * nod));
+            if (angle != 0) face.Rotate(angle);
+            face.Translate(x, y);
+            _face.Matrix = face;
+            dc.PushTransform(_face);
             DrawFace(dc, music);
-            dc.Pop();
-            if (angle != 0) dc.Pop();
             dc.Pop();
             dc.Pop();
         }
@@ -142,7 +146,9 @@ public sealed class BassMascot : FrameworkElement
             fold = Math.Min(.86, fold);
             double h = room * (1 - fold);
             double tip = half * .58 + 4 * fold + 2 * flick + side * 2 * g.Shake;
-            dc.PushTransform(new MatrixTransform(side * (10 + .5 * h) / 14, 0, 0, h / 8, side * tip, 0));
+            MatrixTransform ear = side < 0 ? _leftEar : _rightEar;
+            ear.Matrix = new Matrix(side * (10 + .5 * h) / 14, 0, 0, h / 8, side * tip, 0);
+            dc.PushTransform(ear);
             dc.DrawGeometry(Brushes.Black, EarEdge, Shell);
             dc.PushOpacity(.78);
             dc.DrawGeometry(_pose.Music > .5 ? Meter.Fill : EarBlue, null, Inner);
@@ -199,7 +205,9 @@ public sealed class BassMascot : FrameworkElement
         if (_pose.Smile > .15)
         {
             dc.PushOpacity(_pose.Smile);
-            dc.PushTransform(new TranslateTransform(20, -5 - 2 * _pose.Smile));
+            _heart.X = 20;
+            _heart.Y = -5 - 2 * _pose.Smile;
+            dc.PushTransform(_heart);
             dc.DrawGeometry(Pink, null, Heart);
             dc.Pop();
             dc.Pop();

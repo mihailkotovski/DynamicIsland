@@ -96,8 +96,8 @@ DynamicIsland.exe --headset 70 --view Headset
 | `ActivitiesView.xaml`, `ActivityService.cs`, `MainWindow.Activities.cs` | Прогресс файловых операций и загрузок |
 | `IslandStyles.xaml` | Общие стили, цвета и шаблоны элементов управления |
 | `Lyric.cs` | Строка текста в плеере, которая заливается светом, пока её поют; точки на проигрышах |
-| `MainWindow.PointerLyric.cs`, `PointerLyric.cs` | Строка у курсора: летает рядом с указателем в перспективе; рисуется системным композитором в неподвижном окне на весь экран, буквы — куски одной картинки строки |
-| `DesktopComposition.cs`, `DrawingSurfaces.cs` | Слой системного композитора поверх окна и перенос картинки WPF в его поверхность через Direct3D 11 |
+| `MainWindow.PointerLyric.cs`, `PointerLyric.cs` | Строка у курсора: летает рядом с указателем в перспективе; рисуется в небольшом прозрачном окне WPF, буквы используют фрагменты общей картинки строки |
+| `DesktopComposition.cs` | Слой системного композитора для стеклянного фона |
 | `SpectrumService.cs`, `SpectrumAnalyzer.cs` | Захват вывода звука и разложение по частотам |
 | `Equalizer.cs`, `Aura.cs` | Полоски и подсветка плеера |
 | `AudioService.cs`, `CoreAudio.cs` | Громкость — общая и отдельного приложения — и смена устройства вывода; объявления интерфейсов Core Audio |

@@ -1,15 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Numerics;
+using System.Windows.Interop;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Windows.UI.Composition;
-using Windows.UI.Composition.Desktop;
-using ContainerVisual = Windows.UI.Composition.ContainerVisual;
-using Vector = System.Windows.Vector;
 
 namespace DynamicIsland;
 
@@ -50,14 +46,14 @@ sealed class PointerLyric : IDisposable
     const double ShadowBlur = 12, ShadowDrop = 2, ShadowDown = 270, ShadowOpacity = 0.7;
     static readonly TimeSpan RestInterval = TimeSpan.FromMilliseconds(34);
 
-    sealed record Letter(SpriteVisual Visual, Vector2 Pivot, double X, double AppearAt);
+    sealed record Letter(DrawingVisual Visual, Point Pivot, double X, double AppearAt);
 
-    sealed record Word(SpriteVisual Visual, Vector2 Pivot, double Width, double Start)
+    sealed record Word(DrawingVisual Visual, Point Pivot, double Width, double Start)
     {
         public bool Visible { get; set; }
     }
 
-    sealed record Line(string Text, PointerLyricShape Shape, ContainerVisual Visual, CompositionDrawingSurface Surface,
+    sealed record Line(string Text, PointerLyricShape Shape, ContainerVisual Visual,
         Letter[] Letters, Word[] Words, double Width, double Scale, double BuiltAt)
     {
         public Spring Scroll { get; } = new(-1, ScrollStiffness, ScrollDamping);
@@ -73,11 +69,9 @@ sealed class PointerLyric : IDisposable
 
     readonly record struct Pose(double Side, double Yaw, double Pitch, double Roll, double Depth, double Rise, Vector Speed, double Shown, double Scale, Point Anchor);
 
-    readonly IntPtr _hwnd;
-    readonly Compositor _compositor;
-    readonly DesktopWindowTarget _target;
-    readonly ContainerVisual _root;
-    readonly DrawingSurfaces _surfaces;
+    readonly HwndSource _window;
+    readonly ContainerVisual _root = new();
+    readonly MatrixTransform _toDips = new();
     readonly FrameLoop _loop;
     readonly DispatcherTimer _restTimer = new() { Interval = RestInterval };
     double _lastFrame;
@@ -88,23 +82,20 @@ sealed class PointerLyric : IDisposable
     readonly Func<bool> _isPointerOverIsland;
     readonly Typeface _typeface;
     Line? _line, _leaving;
-    PointerLyricShape _shape = Settings.PointerLyricShape;
+    PointerLyricShape _shape;
     int _sideTarget = 1;
     double _scale = 1;
-    Int32Rect _screen;
+    Int32Rect _bounds;
 
     public PointerLyric(FontFamily font, Func<bool> isPointerOverIsland)
     {
         _typeface = new Typeface(font, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         _isPointerOverIsland = isPointerOverIsland;
 
-        Native.EnsureDispatcherQueue();
-        _hwnd = Native.CreateOverlayWindow();
-        _compositor = new Compositor();
-        _target = DesktopComposition.TargetFor(_compositor, _hwnd);
-        _root = _compositor.CreateContainerVisual();
-        _target.Root = _root;
-        _surfaces = new DrawingSurfaces(_compositor);
+        _window = Native.CreateLyricWindow();
+        _window.CompositionTarget.BackgroundColor = Colors.Transparent;
+        _root.Transform = _toDips;
+        _window.RootVisual = _root;
 
         _loop = new FrameLoop(Advance, 0.015);
         _restTimer.Tick += (_, _) => RestFrame();
@@ -115,11 +106,7 @@ sealed class PointerLyric : IDisposable
         _loop.Stop();
         _restTimer.Stop();
         ClearLines();
-        _target.Dispose();
-        _root.Dispose();
-        _surfaces.Dispose();
-        _compositor.Dispose();
-        Native.Destroy(_hwnd);
+        _window.Dispose();
     }
 
     void ClearLines()
@@ -128,10 +115,10 @@ sealed class PointerLyric : IDisposable
         if (_line != null) Discard(_line);
         if (_leaving != null) Discard(_leaving);
         _line = _leaving = null;
-        Native.Hide(_hwnd);
+        Native.Hide(Handle);
     }
 
-    public IntPtr Handle => _hwnd;
+    public IntPtr Handle => _window.Handle;
 
     public string Text => _line?.Text ?? "";
 
@@ -145,30 +132,23 @@ sealed class PointerLyric : IDisposable
 
     double HalfHeight => InColumn ? ColumnHalfHeight : TextSize;
 
-    public void ShowLine(string text, double sung, double seconds)
+    public void ShowLine(string text, double sung, double seconds) =>
+        ShowLine(text, sung, seconds, Settings.PointerLyricShape);
+
+    internal void ShowLine(string text, double sung, double seconds, PointerLyricShape shape)
     {
         if (_line == null && _leaving == null && _isPointerOverIsland()) return;
-        if (text == Text)
+        if (text == Text && (_line == null || _shape == shape))
         {
             if (_line != null) Retime(_line, sung, seconds);
             return;
         }
 
-        _shape = Settings.PointerLyricShape;
+        _shape = shape;
         bool wasEmpty = _line == null && _leaving == null;
         if (wasEmpty && text.Length > 0) Settle(Native.CursorPosition, text);
         Replace(text.Length > 0 ? Build(text) : null);
         if (_line != null) Retime(_line, sung, seconds);
-    }
-
-    public void Reshape()
-    {
-        if (_line == null || _line.Shape == Settings.PointerLyricShape) return;
-
-        _shape = Settings.PointerLyricShape;
-        Line line = Build(_line.Text);
-        Retime(line, Now - _line.StartedAt, _line.Seconds);
-        Replace(line);
     }
 
     void Replace(Line? line)
@@ -190,21 +170,27 @@ sealed class PointerLyric : IDisposable
 
     void Settle(Point pointer, string text)
     {
-        CoverScreen();
-        Native.ShowQuietly(_hwnd);
         _scale = Native.ScaleAt(pointer);
         _shown.Snap(_isPointerOverIsland() ? 0 : 1);
         double width = WidthOf(text);
         ChooseSide(pointer, width, true);
         SnapTo(pointer, width);
+        PositionWindow(width, InColumn);
+        Native.ShowQuietly(Handle);
     }
 
-    void CoverScreen()
+    // The animation uses physical pixels, including across monitors with different DPI.
+    // Keep room for the outgoing line, rotation, perspective and the trailing motion.
+    void PositionWindow(double width, bool column)
     {
-        Int32Rect screen = Native.VirtualScreen;
-        if (screen == _screen) return;
-        _screen = screen;
-        Native.MoveAndSize(_hwnd, screen.X, screen.Y, screen.Width, screen.Height);
+        int halfWidth = (int)Math.Ceiling((width * (column ? .5 : .72) + MaxTrail + 2 * PrintMargin) * _scale);
+        int halfHeight = (int)Math.Ceiling(((column ? 132 : 120) + MaxTrail) * _scale);
+        var bounds = new Int32Rect((int)Math.Round(_followX.Value) - halfWidth,
+            (int)Math.Round(_followY.Value) - halfHeight, 2 * halfWidth, 2 * halfHeight);
+        if (_bounds == bounds) return;
+        _bounds = bounds;
+        Native.MoveAndSize(Handle, bounds.X, bounds.Y, bounds.Width, bounds.Height);
+        _toDips.Matrix = _window.CompositionTarget.TransformFromDevice;
     }
 
     void SnapTo(Point pointer, double width)
@@ -256,7 +242,6 @@ sealed class PointerLyric : IDisposable
             ClearLines();
             return false;
         }
-        CoverScreen();
         Point pointer = Native.CursorPosition;
         _scale = Native.ScaleAt(pointer);
 
@@ -280,6 +265,9 @@ sealed class PointerLyric : IDisposable
         }
         busy |= _leaving != null || (_line != null && IsAppearing(_line, now));
 
+        PositionWindow(Math.Max(width, _leaving?.Width ?? 0),
+            (_line == null || _line.Shape == PointerLyricShape.Column) &&
+            (_leaving == null || _leaving.Shape == PointerLyricShape.Column));
         Pose pose = PoseAt(now, new Vector(_followX.Velocity, _followY.Velocity) / _scale);
         if (_line != null) Arrange(_line, pose, now);
         if (_leaving != null) Arrange(_leaving, pose, now);
@@ -313,7 +301,7 @@ sealed class PointerLyric : IDisposable
         double roll = Math.Clamp(-speed.X * RollPerSpeed, -MaxRoll, MaxRoll);
         double depth = Math.Min(speed.Length * DepthPerSpeed, MaxSpeedDepth) + SwingDepth * (1 - side * side)
             + HiddenDepth * (1 - shown) + DriftDepth * Wave(now, DriftDepthSeconds);
-        var anchor = new Point(_followX.Value - _screen.X, _followY.Value - _screen.Y);
+        var anchor = new Point(_followX.Value - _bounds.X, _followY.Value - _bounds.Y);
         return new Pose(side, Radians(yaw), Radians(pitch), Radians(roll), depth, DriftRise * Wave(now, DriftRiseSeconds), speed, shown, _scale, anchor);
     }
 
@@ -365,7 +353,7 @@ sealed class PointerLyric : IDisposable
 
             double x = nearEdge - align * word.Width * size + trail.X;
             double y = RowOffset(row) + pose.Rise - NearRowPitch * gone + trail.Y;
-            word.Visual.TransformMatrix = Placed(word.Pivot, size * resize, size * resize, cosRoll, sinRoll, pose.Anchor, x * pose.Scale, y * pose.Scale);
+            ((MatrixTransform)word.Visual.Transform).Matrix = Placed(word.Pivot, size * resize, size * resize, cosRoll, sinRoll, pose.Anchor, x * pose.Scale, y * pose.Scale);
             word.Visual.Opacity = opacity;
         }
     }
@@ -382,12 +370,12 @@ sealed class PointerLyric : IDisposable
         return far <= 1 ? 1 + (near - 1) * far : Math.Max(near * (1 - (far - 1) / (rows - 1)), 0);
     }
 
-    static Matrix4x4 Placed(Vector2 pivot, double scaleX, double scaleY, double cosRoll, double sinRoll, Point anchor, double flatX, double flatY) =>
-        Matrix4x4.CreateTranslation(-pivot.X, -pivot.Y, 0) * new Matrix4x4(
-            (float)(scaleX * cosRoll), (float)(scaleX * sinRoll), 0, 0,
-            (float)(-scaleY * sinRoll), (float)(scaleY * cosRoll), 0, 0,
-            0, 0, 1, 0,
-            (float)(anchor.X + flatX * cosRoll - flatY * sinRoll), (float)(anchor.Y + flatX * sinRoll + flatY * cosRoll), 0, 1);
+    static Matrix Placed(Point pivot, double scaleX, double scaleY, double cosRoll, double sinRoll, Point anchor, double flatX, double flatY)
+    {
+        double x = flatX - pivot.X * scaleX, y = flatY - pivot.Y * scaleY;
+        return new Matrix(scaleX * cosRoll, scaleX * sinRoll, -scaleY * sinRoll, scaleY * cosRoll,
+            anchor.X + x * cosRoll - y * sinRoll, anchor.Y + x * sinRoll + y * cosRoll);
+    }
 
     static void ArrangeLetters(Line line, Pose pose, double now)
     {
@@ -417,7 +405,7 @@ sealed class PointerLyric : IDisposable
             double flatX = (turnedX * near + trail.X) * pose.Scale, flatY = (tiltedY * near + trail.Y) * pose.Scale;
 
             double scaleX = near * Math.Max(cosYaw, ThinnestLetter) * resize, scaleY = near * cosPitch * resize;
-            letter.Visual.TransformMatrix = Placed(letter.Pivot, scaleX, scaleY, cosRoll, sinRoll, pose.Anchor, flatX, flatY);
+            ((MatrixTransform)letter.Visual.Transform).Matrix = Placed(letter.Pivot, scaleX, scaleY, cosRoll, sinRoll, pose.Anchor, flatX, flatY);
             letter.Visual.Opacity = (float)(appeared * (1 - gone) * pose.Shown * Math.Clamp(1 - depth / DimDepth, 0, 1));
         }
     }
@@ -430,14 +418,7 @@ sealed class PointerLyric : IDisposable
 
     static double Radians(double degrees) => degrees * Math.PI / 180;
 
-    void Discard(Line line)
-    {
-        _root.Children.Remove(line.Visual);
-        foreach (Letter letter in line.Letters) letter.Visual.Dispose();
-        foreach (Word word in line.Words) word.Visual.Dispose();
-        line.Visual.Dispose();
-        line.Surface.Dispose();
-    }
+    void Discard(Line line) => _root.Children.Remove(line.Visual);
 
     Line Build(string text) => InColumn ? BuildColumn(text) : BuildLine(text);
 
@@ -449,9 +430,8 @@ sealed class PointerLyric : IDisposable
         double width = words.Max(word => word.WidthIncludingTrailingWhitespace), height = pitch * (words.Length - 1) + wordHeight;
 
         BitmapSource print = Print(words.Select((word, i) => (word, new Point(PrintMargin, PrintMargin + i * pitch))), width, height, scale);
-        CompositionDrawingSurface surface = _surfaces.Create(print);
-        ContainerVisual visual = _compositor.CreateContainerVisual();
-        _root.Children.InsertAtTop(visual);
+        var visual = new ContainerVisual();
+        _root.Children.Add(visual);
 
         int[] edges = [0, .. Enumerable.Range(1, words.Length - 1).Select(i => PrintPixel(i * pitch - (pitch - wordHeight) / 2, scale)), print.PixelHeight];
         double[] weights = [.. words.Select(word => word.Text.Count(char.IsLetterOrDigit) + 1.0)];
@@ -460,14 +440,14 @@ sealed class PointerLyric : IDisposable
         Word[] placed = [.. words.Select((word, i) =>
         {
             int right = Math.Min(PrintPixel(word.WidthIncludingTrailingWhitespace + PrintMargin, scale), print.PixelWidth);
-            SpriteVisual sprite = CreateSprite(surface, 0, edges[i], right, edges[i + 1]);
-            visual.Children.InsertAtTop(sprite);
-            var pivot = new Vector2(PrintPixel(0, scale), PrintPixel(i * pitch + wordHeight / 2, scale) - edges[i]);
+            DrawingVisual sprite = CreateSprite(print, 0, edges[i], right, edges[i + 1]);
+            visual.Children.Add(sprite);
+            var pivot = new Point(PrintPixel(0, scale), PrintPixel(i * pitch + wordHeight / 2, scale) - edges[i]);
             double at = elapsed / total;
             elapsed += weights[i];
             return new Word(sprite, pivot, word.WidthIncludingTrailingWhitespace, at);
         })];
-        return new Line(text, PointerLyricShape.Column, visual, surface, [], placed, width, scale, start);
+        return new Line(text, PointerLyricShape.Column, visual, [], placed, width, scale, start);
     }
 
     static IEnumerable<string> Words(string text)
@@ -495,9 +475,8 @@ sealed class PointerLyric : IDisposable
         double width = whole.WidthIncludingTrailingWhitespace, height = whole.Height;
 
         BitmapSource print = Print([(whole, new Point(PrintMargin, PrintMargin))], width, height, scale);
-        CompositionDrawingSurface surface = _surfaces.Create(print);
-        ContainerVisual visual = _compositor.CreateContainerVisual();
-        _root.Children.InsertAtTop(visual);
+        var visual = new ContainerVisual();
+        _root.Children.Add(visual);
 
         Rect[] boxes = [.. Split(shown)
             .Select(piece => whole.BuildHighlightGeometry(new Point(), piece.Start, piece.Length)?.Bounds ?? Rect.Empty)
@@ -510,27 +489,31 @@ sealed class PointerLyric : IDisposable
         {
             double middle = box.Left + box.Width / 2;
             int fromPointer = _sideTarget > 0 ? i : boxes.Length - 1 - i;
-            SpriteVisual sprite = CreateSprite(surface, edges[i], 0, edges[i + 1], print.PixelHeight);
-            visual.Children.InsertAtTop(sprite);
-            var pivot = new Vector2(PrintPixel(middle, scale) - edges[i], pivotY);
+            DrawingVisual sprite = CreateSprite(print, edges[i], 0, edges[i + 1], print.PixelHeight);
+            visual.Children.Add(sprite);
+            var pivot = new Point(PrintPixel(middle, scale) - edges[i], pivotY);
             return new Letter(sprite, pivot, middle - width / 2, start + fromPointer * step);
         })];
-        return new Line(text, PointerLyricShape.Line, visual, surface, letters, [], width, scale, start);
+        return new Line(text, PointerLyricShape.Line, visual, letters, [], width, scale, start);
     }
 
     static int PrintPixel(double x, double scale) => (int)Math.Round((x + PrintMargin) * scale);
 
-    SpriteVisual CreateSprite(CompositionDrawingSurface surface, int left, int top, int right, int bottom)
+    // Each sprite samples a rectangle of the same WPF bitmap. No per-letter copies.
+    static DrawingVisual CreateSprite(BitmapSource print, int left, int top, int right, int bottom)
     {
-        CompositionSurfaceBrush brush = _compositor.CreateSurfaceBrush(surface);
-        brush.Stretch = CompositionStretch.None;
-        brush.HorizontalAlignmentRatio = 0;
-        brush.VerticalAlignmentRatio = 0;
-        brush.Offset = new Vector2(-left, -top);
-        SpriteVisual sprite = _compositor.CreateSpriteVisual();
-        sprite.Brush = brush;
-        sprite.Size = new Vector2(right - left, bottom - top);
-        sprite.Opacity = 0;
+        int width = right - left, height = bottom - top;
+        var sprite = new DrawingVisual { Transform = new MatrixTransform(), Opacity = 0 };
+        if (width <= 0 || height <= 0) return sprite;
+        var brush = new ImageBrush(print)
+        {
+            ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
+            Viewbox = new Rect((double)left / print.PixelWidth, (double)top / print.PixelHeight,
+                (double)width / print.PixelWidth, (double)height / print.PixelHeight),
+        };
+        brush.Freeze();
+        using var dc = sprite.RenderOpen();
+        dc.DrawRectangle(brush, null, new Rect(0, 0, width, height));
         return sprite;
     }
 
@@ -554,6 +537,7 @@ sealed class PointerLyric : IDisposable
         var print = new RenderTargetBitmap((int)Math.Ceiling((width + 2 * PrintMargin) * scale), (int)Math.Ceiling((height + 2 * PrintMargin) * scale),
             PrintDpi * scale, PrintDpi * scale, PixelFormats.Pbgra32);
         print.Render(holder);
+        print.Freeze();
         return print;
     }
 

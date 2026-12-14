@@ -28,9 +28,8 @@ public partial class MainWindow
 
     void ApplyTimerTint()
     {
-        UpdatePresetSelection();
         TimerRing.Stroke = BubbleRing.Stroke = BigRing.Stroke = _timerTint;
-        TimerText.Foreground = BubbleText.Foreground = BigTimer.Foreground = BigTimerLabel.Foreground = MenuTimer.Foreground = _timerTint;
+        TimerText.Foreground = BubbleText.Foreground = BigTimer.Foreground = BigTimerLabel.Foreground = _timerTint;
         TimerDisc.Fill = _timerTint;
         TimerPauseIcon.Fill = TimerPauseIcon.Stroke = TimerPlayIcon.Fill = TimerPlayIcon.Stroke = _timerTint;
         TimerRing.RenderTransformOrigin = BubbleRing.RenderTransformOrigin = new Point(0.5, 0.5);
@@ -52,7 +51,7 @@ public partial class MainWindow
     void StopTimer()
     {
         _countdown.Stop();
-        MenuTimer.Text = "";
+        if (_views.ContainsKey(View.Menu)) MenuTimer.Text = "";
         SetUrgent(false);
     }
 
@@ -89,7 +88,8 @@ public partial class MainWindow
         int seconds = (int)Math.Ceiling(left.TotalSeconds);
         if (seconds == _shownSeconds) return;
         _shownSeconds = seconds;
-        TimerText.Text = BubbleText.Text = BigTimer.Text = MenuTimer.Text = $"{seconds / 60}:{seconds % 60:00}";
+        TimerText.Text = BubbleText.Text = BigTimer.Text = $"{seconds / 60}:{seconds % 60:00}";
+        if (_views.ContainsKey(View.Menu)) MenuTimer.Text = TimerText.Text;
 
         SetUrgent(seconds <= UrgentSeconds);
         if (_urgent && _countdown.IsRunning) PulseTimer();

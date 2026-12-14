@@ -22,7 +22,6 @@ public partial class MainWindow
         Settings.PointerLyric = picked != PointerLyricOff;
         if (Settings.PointerLyric) Settings.PointerLyricShape = (PointerLyricShape)(picked - FirstPointerLyricShape);
         UpdateSwitches(true);
-        _pointerLyric?.Reshape();
         UpdatePointerLyric();
     }
 

@@ -63,12 +63,14 @@ public partial class MainWindow
         }
     }
 
+    void RefreshActivityCount() => ActivityCount.Text = HasActivity ? _activities.Length.ToString() :
+        !Settings.Activities ? "Выкл" : Settings.GameMode ? "Пауза" : "Вкл";
+
     internal void ShowActivities(LiveTask[] tasks)
     {
         _activities = tasks;
-        ActivityCount.Text = HasActivity ? _activities.Length.ToString() :
-            !Settings.Activities ? "Выкл" : Settings.GameMode ? "Пауза" : "Вкл";
-        ActivitiesPage.Refresh(_activities);
+        if (_views.ContainsKey(View.Settings)) RefreshActivityCount();
+        if (_views.ContainsKey(View.Activities)) ActivitiesPage.Refresh(_activities);
         if (_view == View.Activities) UpdateTargets();
         var task = _activities.FirstOrDefault();
         LiveIndicator.DataContext = MediaIndicator.DataContext = task;

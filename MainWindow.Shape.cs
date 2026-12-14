@@ -7,6 +7,8 @@ namespace DynamicIsland;
 public partial class MainWindow
 {
     const double MinPillSize = 24;
+    const double CompactWindowHeight = 96;
+    const double OpenWindowHeight = (HostHeight + 30) * LargestScale / 100.0 + LargestGap;
     const double MinScale = 0.01;
     const double ShadowFadeHeight = 50;
     const double OffscreenMargin = 30;
@@ -46,6 +48,7 @@ public partial class MainWindow
         bool dragging = _grab is Grab.Pull or Grab.Lean;
         _width.Target = shape.Width + pull * PullWidening + Math.Abs(lean) * LeanStretch;
         _height.Target = shape.Height + pull;
+        if (_height.Target > CompactMaxHeight || _grab == Grab.Pull) SetWindowHeight(OpenWindowHeight);
         _radius.Target = shape.Radius + pull * PullRounding;
         _leanX.Target = lean;
         if (TryMediaSpot(_view, out MediaSpot spot))
@@ -109,12 +112,23 @@ public partial class MainWindow
 
     void StartShapeLoop() => _shapeLoop.Start();
 
+    // Resize only at the edges of a transition, never on every spring step.
+    void SetWindowHeight(double height)
+    {
+        if (Height == height) return;
+        Height = height;
+    }
+
     bool AdvanceShape(double dt)
     {
         bool moving = false;
         foreach (Spring spring in _springs) moving |= spring.Advance(dt);
         ApplyShape();
-        if (!moving) EndMorph();
+        if (!moving)
+        {
+            EndMorph();
+            if (_height.Target <= CompactMaxHeight && _grab != Grab.Pull) SetWindowHeight(CompactWindowHeight);
+        }
         return moving || IsLyricSettling || BassAnimating;
     }
 

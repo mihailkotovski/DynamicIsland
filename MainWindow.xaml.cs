@@ -111,7 +111,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Width *= LargestScale / 100.0;
-        Height = Height * LargestScale / 100.0 + LargestGap;
+        Height = CompactWindowHeight;
 
         _dim = BrushResource("Dim");
         _orange = BrushResource("Orange");
@@ -122,10 +122,6 @@ public partial class MainWindow : Window
         _views = new()
         {
             [View.Idle] = IdleView,
-            [View.Modes] = ModesPage,
-            [View.Mixer] = MixerPage,
-            [View.Karaoke] = KaraokePage,
-            [View.Activities] = ActivitiesPage,
             [View.Activity] = ActivityView,
             [View.Media] = MediaView,
             [View.Timer] = TimerView,
@@ -139,18 +135,7 @@ public partial class MainWindow : Window
             [View.MediaBig] = MediaBigView,
             [View.IdleBig] = IdleBigView,
             [View.TimerBig] = TimerBigView,
-            [View.TimerSet] = TimerSetView,
             [View.RecordBig] = RecordBigView,
-            [View.RecordSet] = RecordSetView,
-            [View.Menu] = MenuView,
-            [View.Settings] = SettingsView,
-            [View.Look] = LookView,
-            [View.Shelf] = ShelfView,
-            [View.Weather] = WeatherView,
-            [View.Place] = PlaceView,
-            [View.Qr] = QrView,
-            [View.Update] = UpdatePage,
-            [View.Lyrics] = LyricsPage,
             [View.Loading] = LoadingView,
         };
         _spotSprings = [_coverLeft, _coverTop, _coverSize, _barsRight, _barsCenterY, _barsWidth, _barsHeight, _barsOpen];
@@ -190,7 +175,11 @@ public partial class MainWindow : Window
         _lyrics.Changed += OnLyricsChanged;
         _network = new NetworkService(Dispatcher);
         _network.Changed += OnNetworkChanged;
-        _updater.Changed += RefreshUpdatePage;
+        _updater.Changed += () =>
+        {
+            RefreshUpdatePage();
+            UpdateView();
+        };
         _shelf = new Shelf(Dispatcher);
         _shelf.Changed += SyncShelf;
         _shelf.PictureLoaded += OnShelfPictureLoaded;
@@ -198,37 +187,20 @@ public partial class MainWindow : Window
         _obs.Saved += OnRecordingSaved;
         _weather.Changed += SyncWeather;
 
-        ModesPage.Back += () => ShowPanel(Panel.Settings);
-        ModesPage.Changed += ModesChanged;
-        MixerPage.Back += () => ShowPanel(Panel.Menu);
-        ActivitiesPage.Back += () => ShowPanel(Panel.Settings);
-        ActivitiesPage.Changed += SyncActivities;
-        KaraokePage.Back += () => ShowPanel(Panel.Player);
-        KaraokePage.Seek += at =>
-        {
-            if (_media.Seekable && _media.Duration > TimeSpan.Zero)
-                _media.Seek(Math.Clamp(at / _media.Duration, 0, 1));
-        };
         _audio.VolumeChanged += OnVolumeChanged;
         PrepareViews();
-        PrepareWeatherHours();
         ApplyTimerTint();
         ApplyRecordTint();
         TuneDragSprings(false);
         _ticker.Tick += (_, _) => OnTick();
+        SizeChanged += (_, _) => _glass.Place();
         Loaded += OnLoaded;
         Deactivated += OnDeactivated;
     }
 
     void PrepareViews()
     {
-        foreach (FrameworkElement view in _views.Values)
-        {
-            view.RenderTransformOrigin = new Point(0.5, 0.5);
-            view.RenderTransform = CreateViewTransforms();
-            view.Visibility = Visibility.Collapsed;
-            view.Opacity = 0;
-        }
+        foreach (FrameworkElement view in _views.Values) PrepareView(view);
         IdleView.Visibility = Visibility.Visible;
         IdleView.Opacity = 1;
 
@@ -303,9 +275,6 @@ public partial class MainWindow : Window
         Safely(PollVolume);
         SyncActivities();
         UpdateClock();
-        UpdateSwitches(false);
-        RefreshLookPage();
-        RefreshUpdatePage();
         SyncAccent(false);
         SyncShelf();
         SyncRecord();
@@ -475,6 +444,7 @@ public partial class MainWindow : Window
     {
         View previous = _view;
         PillShape from = ShapeOf(previous);
+        var next = GetView(target);
         _view = target;
         if (target == View.Modes) ModesPage.Refresh(false);
         if (target == View.Mixer) RefreshMixer();
@@ -489,7 +459,7 @@ public partial class MainWindow : Window
         foreach (Spring spring in _spotSprings) spring.Tune(_height.Stiffness, _height.Damping);
 
         _morphing = true;
-        SwitchView(_views[target], MenuDirection(previous, target));
+        SwitchView(next, MenuDirection(previous, target));
         if (target == View.Place) BeginTyping();
         else if (previous == View.Place) EndTyping();
         MoveMediaSpot(previous, target, to);

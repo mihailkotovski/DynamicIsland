@@ -45,10 +45,20 @@ public partial class MainWindow
     {
         WeatherService.Report? now = _weather.Now;
         InfoWeatherRow.SetVisible(now != null);
+        if (now != null)
+        {
+            InfoWeatherIcon.Kind = GlyphOf(now.Sky, now.Night);
+            InfoWeather.Text = DescribeDegrees(now.Degrees);
+        }
+        if (_views.ContainsKey(View.Menu))
+        {
+            MenuWeather.Text = now != null ? InfoWeather.Text : "";
+            if (now != null) MenuWeatherIcon.Kind = InfoWeatherIcon.Kind;
+        }
+        if (!_views.ContainsKey(View.Weather)) return;
         WeatherNow.SetVisible(now != null);
         WeatherHours.SetVisible(now != null);
         WeatherNote.SetVisible(now == null);
-        MenuWeather.Text = now != null ? DescribeDegrees(now.Degrees) : "";
         PlaceText.Text = Settings.Place?.Name ?? "Автоматически";
         if (now != null) ShowWeather(now);
         else ShowWeatherNote();
@@ -58,9 +68,9 @@ public partial class MainWindow
     void ShowWeather(WeatherService.Report now)
     {
         Glyph glyph = GlyphOf(now.Sky, now.Night);
-        InfoWeatherIcon.Kind = MenuWeatherIcon.Kind = WeatherIcon.Kind = glyph;
+        WeatherIcon.Kind = glyph;
         WeatherIcon.Fill = glyph == Glyph.Sun ? _orange : glyph == Glyph.Moon ? _indigo : Brushes.White;
-        InfoWeather.Text = WeatherDegrees.Text = DescribeDegrees(now.Degrees);
+        WeatherDegrees.Text = InfoWeather.Text;
         WeatherSky.Text = now.Sky switch
         {
             Sky.Clear => "Ясно",

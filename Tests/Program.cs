@@ -124,13 +124,24 @@ static class Program
             Dispatcher.PushFrame(frame);
         }
 
-        for (int pass = 0; pass < 2; pass++)
+        foreach (var shape in Enum.GetValues<PointerLyricShape>())
         {
             bool over = false;
             using var overlay = new PointerLyric(new FontFamily("Segoe UI"), () => over);
-            overlay.ShowLine("Строка для проверки движения", 0, 5);
+            overlay.ShowLine("Строка для проверки движения", 0, 5, shape);
             Native.Hide(overlay.Handle);
             Pump(1250);
+            var source = System.Windows.Interop.HwndSource.FromHwnd(overlay.Handle);
+            var root = (ContainerVisual)source.RootVisual;
+            var bounds = root.DescendantBounds;
+            var image = new RenderTargetBitmap(1024, 512, 96, 96, PixelFormats.Pbgra32);
+            image.Render(root);
+            byte[] pixels = new byte[image.PixelWidth * image.PixelHeight * 4];
+            image.CopyPixels(pixels, image.PixelWidth * 4, 0);
+            Check(!bounds.IsEmpty && pixels.Any(b => b > 100), $"pointer {shape} renders visible glyphs");
+            overlay.ShowLine("Следующая строчка", 1, 5, shape);
+            Pump(600);
+            Check(root.Children.Count == 1, $"pointer {shape} discards the outgoing line");
             over = true;
             Pump(1100);
             Check(overlay.Text.Length == 0, "pointer overlay releases hidden line after fade");
@@ -725,13 +736,19 @@ static class Program
         BassBeats();
         BassFrames();
         var window = new MainWindow();
-        window.ModesPage.Refresh(false);
+        int initialViews = window.Host.Children.Count;
+        Check(initialViews == 16 && window.Height < 100, "compact startup defers menu pages");
+        var modes = window.ModesPage;
+        modes.Refresh(false);
+        Check(window.Host.Children.Count == initialViews + 1 && window.ModesPage == modes,
+            "first access creates a single reusable page");
         List<AudioService.Channel> channels = [new(null, "Общая громкость", 100, false),
             new(0, "Системные звуки", 100, false), new((uint)Environment.ProcessId, "DynamicIsland", 100, false),
             new(1, "Discord", 80, false), new(2, "Firefox", 100, true), new(3, "Music", 48, false)];
         window.MixerPage.ShowChannels(channels);
         LiveTask[] tasks = [new("Demo.zip", "Загрузка", "126 МБ", null, IsDownload: true), new("Файлы", "Выполнено 42%", "42%", 42)];
         window.ShowActivities(tasks);
+        Check(window.Host.Children.Count == initialViews + 2, "activity changes leave hidden pages unloaded");
         Check(window.LiveName.Text == "Demo.zip" && window.LiveMore.Text == "+1" && window.LiveValue.Text == "126 МБ"
             && ReferenceEquals(window.MediaIndicator.DataContext, tasks[0]), "compact and media indicators share the leading download");
         Check(window.PlayerLyricBox.ToolTip == null && AutomationProperties.GetHelpText(window.PlayerLyricBox) == "Караоке",
@@ -748,7 +765,12 @@ static class Program
         var menuKinds = new HashSet<Glyph>();
         FrameworkElement[] pages = [window.ModesPage, window.KaraokePage, window.MixerPage,
             window.ActivityView, window.ActivitiesPage, window.MenuView, window.SettingsView, window.LookView,
-            window.LyricsPage, window.WeatherView, window.PlaceView, window.UpdatePage, window.QrView, window.TimerSetView];
+            window.LyricsPage, window.WeatherView, window.PlaceView, window.UpdatePage, window.QrView, window.TimerSetView, window.RecordSetView, window.ShelfView];
+        Check(window.Host.Children.Count == 31, "all views load once");
+        Check(!window.LookEdgeTop.IsFrozen && !window.LookMove.IsFrozen &&
+            !window.ShelfEdgeLeft.IsFrozen && !window.ShelfMove.IsFrozen &&
+            !window.UpdateNotesEdgeTop.IsFrozen && !window.UpdateNotesMove.IsFrozen,
+            "lazy pages retain mutable masks and transforms");
         foreach (FrameworkElement view in pages)
         {
             view.Visibility = Visibility.Visible;
@@ -897,6 +919,7 @@ static class Program
         window.FinishEdgePull(new Vector(0, 0), true);
         Check(window.MenuView.Visibility == Visibility.Collapsed, "horizontal, short and cancelled pulls keep menu closed");
         window.FinishEdgePull(new Vector(3, 35), true);
+        Check(window.Height > 600, "window expands for the open menu");
         Check(window.MenuView.Visibility == Visibility.Visible && window.MenuView.IsHitTestVisible,
             "downward pull on the strip opens the main menu");
         app.Shutdown();

@@ -116,18 +116,21 @@ public partial class MainWindow
 
     void UpdateSwitches(bool animate)
     {
-        LyricsState.Text = Settings.Lyrics ? "Вкл" : "Выкл";
+        if (_views.ContainsKey(View.Settings))
+        {
+            LyricsState.Text = Settings.Lyrics ? "Вкл" : "Выкл";
+            RimSwitch.Set(Settings.Rim, animate);
+            AppVolumeSwitch.Set(Settings.AppVolume, animate);
+            NetworkSwitch.Set(Settings.Network, animate);
+            WeatherSwitch.Set(Settings.Weather, animate);
+            FullscreenSwitch.Set(Settings.HideFullscreen, animate);
+            AutostartSwitch.Set(Autostart.Enabled, animate);
+        }
+        if (!_views.ContainsKey(View.Lyrics)) return;
         LyricsSwitch.Set(Settings.Lyrics, animate);
         LyricEffectsSwitch.Set(Settings.LyricEffects, animate);
         PointerLyricSegments.Set(Settings.PointerLyric ? FirstPointerLyricShape + (int)Settings.PointerLyricShape : PointerLyricOff, animate);
         LyricPartingSwitch.Set(Settings.LyricParting, animate);
-        RimSwitch.Set(Settings.Rim, animate);
-        AppVolumeSwitch.Set(Settings.AppVolume, animate);
-        NetworkSwitch.Set(Settings.Network, animate);
-        WeatherSwitch.Set(Settings.Weather, animate);
-        FullscreenSwitch.Set(Settings.HideFullscreen, animate);
-        AutostartSwitch.Set(Autostart.Enabled, animate);
-
         for (int i = 0; i < SourceChips.Children.Count; i++)
             ((ToggleButton)SourceChips.Children[i]).IsChecked = Settings.LyricSources.HasFlag((LyricSource)(1 << i));
     }
@@ -144,8 +147,12 @@ public partial class MainWindow
         bool loading = stage == Updater.Stage.Loading, found = loading || stage == Updater.Stage.Available;
         Version version = found ? _updater.LatestVersion! : Updater.CurrentVersion;
 
-        UpdateText.Foreground = found ? _orange : _dim;
-        UpdateText.Text = loading ? _updater.Percent + "%" : "v" + version;
+        if (_views.ContainsKey(View.Settings))
+        {
+            UpdateText.Foreground = found ? _orange : _dim;
+            UpdateText.Text = loading ? _updater.Percent + "%" : "v" + version;
+        }
+        if (!_views.ContainsKey(View.Update)) return;
 
         UpdateVersion.Text = version.ToString();
         UpdateFrom.Text = stage switch
@@ -175,7 +182,6 @@ public partial class MainWindow
 
         if (loading) ShowUpdateProgress();
         FitUpdatePage();
-        UpdateView();
     }
 
     void ShowUpdateProgress()
@@ -207,6 +213,7 @@ public partial class MainWindow
 
     void ApplyUpdateNotesScroll()
     {
+        if (_view != View.Update) return;
         double scrolled = Math.Min(_updateNotesScroll.Value, UpdateNotesOverflow);
         UpdateNotesMove.Y = -scrolled;
         UpdateNotesEdgeTop.Color = EdgeFade(scrolled);
@@ -343,6 +350,7 @@ public partial class MainWindow
 
     void ApplyLookScroll()
     {
+        if (_view != View.Look) return;
         double scrolled = _lookScroll.Value;
         LookEdgeTop.Color = EdgeFade(scrolled);
         LookEdgeBottom.Color = EdgeFade(LookOverflow - scrolled);
