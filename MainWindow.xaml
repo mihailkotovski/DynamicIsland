@@ -58,7 +58,7 @@
             <Grid x:Name="Host">
 
                 <local:MixerView x:Name="MixerPage" Width="380" Height="140" VerticalAlignment="Top"/>
-                <local:ModesView x:Name="ModesPage" Width="368" Height="320" VerticalAlignment="Top"/>
+                <local:ModesView x:Name="ModesPage" Width="368" Height="330" VerticalAlignment="Top"/>
                 <local:KaraokeView x:Name="KaraokePage" Width="380" Height="400" VerticalAlignment="Top"/>
                 <local:ActivitiesView x:Name="ActivitiesPage" Width="360" Height="164" VerticalAlignment="Top"/>
                 <Grid x:Name="ActivityView" Width="242" Height="34" VerticalAlignment="Top">

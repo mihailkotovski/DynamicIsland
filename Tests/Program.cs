@@ -690,6 +690,35 @@ static class Program
         Check(Frame(music, eyes).Any(b => b != 0), "Bass returns when the activity ends");
     }
 
+    static void RowListLayouts(MainWindow window, FrameworkElement[] pages)
+    {
+        var root = (Visual)window.Content;
+        var original = VisualTreeHelper.GetDpi(root);
+        void SetDpi(DpiScale dpi)
+        {
+            VisualTreeHelper.SetRootDpi(root, dpi);
+            // Offscreen DPI changes don't invalidate cached row measurements.
+            foreach (var child in Descendants<UIElement>(root)) child.InvalidateMeasure();
+        }
+
+        foreach (double scale in new[] { 1, 1.25, 1.5, 1.75, 2 })
+        {
+            SetDpi(new DpiScale(scale, scale));
+            foreach (var page in pages)
+            {
+                page.Visibility = Visibility.Visible;
+                var size = new Size(page.Width, page.Height);
+                page.Measure(size);
+                page.Arrange(new Rect(size));
+                foreach (var rows in Descendants<RowList>(page))
+                    Check(VisualTreeHelper.GetDpi(rows).DpiScaleY == scale && VisualTreeHelper.GetClip(rows) == null,
+                        $"{page.Name} row highlights fit at {scale:P0}");
+                page.Visibility = Visibility.Collapsed;
+            }
+        }
+        SetDpi(original);
+    }
+
     static void Pages(bool render)
     {
         var app = new Application();
@@ -717,9 +746,10 @@ static class Program
         ((Button)window.KaraokePage.Rows.Children[4]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Check(sought == TimeSpan.FromSeconds(12), "line click seeks to its timestamp");
         var menuKinds = new HashSet<Glyph>();
-        foreach (FrameworkElement view in new FrameworkElement[] { window.ModesPage, window.KaraokePage, window.MixerPage,
+        FrameworkElement[] pages = [window.ModesPage, window.KaraokePage, window.MixerPage,
             window.ActivityView, window.ActivitiesPage, window.MenuView, window.SettingsView, window.LookView,
-            window.LyricsPage, window.WeatherView, window.PlaceView, window.TimerSetView })
+            window.LyricsPage, window.WeatherView, window.PlaceView, window.UpdatePage, window.QrView, window.TimerSetView];
+        foreach (FrameworkElement view in pages)
         {
             view.Visibility = Visibility.Visible;
             view.Opacity = 1;
@@ -836,6 +866,8 @@ static class Program
             }
             view.Visibility = Visibility.Collapsed;
         }
+        window.MixerPage.ShowChannels(channels);
+        RowListLayouts(window, pages);
         window.ShowActivities([]);
         Check(AutomationProperties.GetHelpText(window.ActivityHit) == "" && AutomationProperties.GetHelpText(window.ActivityView) == "",
             "finished activities clear accessible details");

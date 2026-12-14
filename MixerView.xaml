@@ -42,7 +42,7 @@
             </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
-    <local:RowList x:Name="Rows" Margin="10,8,10,14">
+    <local:RowList x:Name="Rows" Margin="10,8,10,10">
         <Button Style="{DynamicResource BackButton}" Content="МИКШЕР ЗВУКА" Click="Back_Click"/>
         <ContentControl x:Name="Master" ContentTemplate="{StaticResource Channel}" HorizontalContentAlignment="Stretch"/>
         <ScrollViewer x:Name="Scroll" MaxHeight="252" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled"

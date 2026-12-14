@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         [View.RecordSet] = new(320, 92, 40),
         [View.Menu] = new(300, 408, 34),
         [View.Mixer] = new(380, 140, 34),
-        [View.Modes] = new(368, 320, 34),
+        [View.Modes] = new(368, 330, 34),
         [View.Karaoke] = new(380, 400, 36),
         [View.Activities] = new(360, 164, 34),
         [View.Activity] = new(242, 34, 17),
